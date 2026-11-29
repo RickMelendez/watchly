@@ -36,3 +36,7 @@ Thumbs.db
 
 # Cloudflare
 .wrangler/
+worker/.wrangler/
+worker/.dev.vars
+*.sqlite
+*.sqlite3

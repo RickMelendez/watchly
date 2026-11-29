@@ -4,9 +4,15 @@ const isLocalEnvironment =
   typeof window !== "undefined" &&
   (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
+// Create React App inlines REACT_APP_* at build time. Production Pages builds
+// must set REACT_APP_API_BASE_URL to the Worker URL or requests hit the Pages host.
 const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL ||
-  (isLocalEnvironment ? "http://127.0.0.1:5000" : "https://watchly-production.up.railway.app");
+  (isLocalEnvironment ? "http://127.0.0.1:8787" : "");
+
+if (!process.env.REACT_APP_API_BASE_URL && !isLocalEnvironment) {
+  console.error("REACT_APP_API_BASE_URL was not set. Rebuild with the Worker URL.");
+}
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -33,7 +39,7 @@ api.interceptors.response.use(
     if (error.response) {
       console.error('API Error:', error.response.data);
       if (error.response.status === 401) {
-        // Token expired or invalid — clear it and redirect
+        // Token expired or invalid. Clear it and redirect.
         localStorage.removeItem("token");
         window.location.href = "/login";
       }
@@ -46,27 +52,11 @@ api.interceptors.response.use(
   }
 );
 
-// User Authentication
-export const registerUser = (userData) => api.post("/auth/register", userData);
-export const loginUser = async (userData) => {
-  const response = await api.post("/auth/login", userData);
-  if (response.data.access_token) {
-    localStorage.setItem("token", response.data.access_token);
-  }
-  return response;
-};
-
 // Websites
-export const getWebsites = () => api.get("/websites");
 export const addWebsite = (websiteData) => api.post("/websites/add", websiteData);
 export const deleteWebsite = (websiteId) => api.delete(`/websites/delete/${websiteId}`);
 
-// Metrics
-export const getMetrics = (websiteId) => api.get(`/metrics?website_id=${websiteId}`);
-export const addMetric = (metricData) => api.post("/metrics/add", metricData);
-
 // Alerts
-export const getAlerts = (websiteId) => api.get(`/alerts?website_id=${websiteId}`);
 export const updateAlert = (alertId, status) => api.patch(`/alerts/${alertId}`, { status });
 
 // Dashboard
@@ -79,7 +69,6 @@ export const getAnalyticsSummary = () => api.get("/analytics/summary");
 export const getContainers = () => api.get("/containers/");
 export const getContainerSummary = () => api.get("/containers/summary");
 export const addContainer = (data) => api.post("/containers/", data);
-export const updateContainer = (id, data) => api.patch(`/containers/${id}`, data);
 export const deleteContainer = (id) => api.delete(`/containers/${id}`);
 
 // Deployments
@@ -102,7 +91,6 @@ export const getLogs = (level, search) => {
     return api.get(`/logs/?${params.toString()}`);
 };
 export const addLog = (data) => api.post("/logs/", data);
-export const deleteLog = (id) => api.delete(`/logs/${id}`);
 export const clearLogs = () => api.delete("/logs/clear");
 
 // API Monitoring
@@ -164,22 +152,6 @@ export const fetchWebsites = async () => {
     console.error("Failed to fetch websites:", error);
     return []; // Return an empty array if the request fails
   }
-};
-
-// Function to calculate uptime percentage
-export const calculateUptimePercentage = (websites) => {
-  if (!websites.length) return 0;
-
-  const totalUptime = websites.reduce((sum, site) => sum + (site.uptime || 0), 0);
-  return (totalUptime / websites.length) * 100;  // Convert to percentage properly
-};
-
-// Function to calculate average response time
-export const calculateAverageResponseTime = (websites) => {
-  if (websites.length === 0) return 0;
-
-  const totalResponseTime = websites.reduce((sum, site) => sum + (site.response_time || 0), 0);
-  return (totalResponseTime / websites.length).toFixed(2); // Keep two decimal places
 };
 
 export default api;

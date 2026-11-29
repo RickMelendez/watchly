@@ -1,0 +1,33 @@
+name = "watchly"
+main = "src/index.ts"
+compatibility_date = "2026-11-29"
+workers_dev = true
+
+# Replace database_id after `npx wrangler d1 create watchly`.
+# The placeholder is not a real database. Local dev uses --local and does not need it.
+[[d1_databases]]
+binding = "DB"
+database_name = "watchly"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Workers cron cannot be faster than once a minute.
+# Each site is still checked on its own frequency. See src/schedule.ts.
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.01
+
+# Secrets (do not put values here):
+#   npx wrangler secret put JWT_SECRET
+#   npx wrangler secret put EMAIL_API_URL      # optional, https provider endpoint
+#   npx wrangler secret put EMAIL_API_KEY      # optional, sent as Bearer
