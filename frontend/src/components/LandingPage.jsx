@@ -47,7 +47,7 @@ const LandingPage = () => {
 
   return (
     <div className="min-h-screen text-white font-sans overflow-x-hidden">
-      {/* Animated wave dots background — z-0, canvas fixed to viewport */}
+      {/* Animated wave dots background. z-0, canvas fixed to viewport. */}
       <DottedSurface />
 
       {/* All page content sits above the canvas */}

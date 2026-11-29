@@ -68,8 +68,8 @@ export default function ApiMonitoringPage() {
     }, []);
 
     useEffect(() => {
-        load(true);                                    // initial load — show spinner once
-        const id = setInterval(() => load(false), 30000); // background refresh — no flicker
+        load(true);
+        const id = setInterval(() => load(false), 30000);
         return () => clearInterval(id);
     }, [load]);
 

@@ -1,0 +1,8 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit .dev.vars.
+# Generate a value with: openssl rand -base64 32
+JWT_SECRET=
+
+# Optional. Both are required before any email is sent. URL must be https.
+# The Worker POSTs JSON { "to", "subject", "text" } with Authorization: Bearer <key>.
+# EMAIL_API_URL=
+# EMAIL_API_KEY=

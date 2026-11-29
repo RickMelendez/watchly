@@ -73,7 +73,7 @@ export default function DashboardLayout({
             const token = localStorage.getItem("token");
             if (!token) return "user@watchly.io";
             const payload = JSON.parse(atob(token.split(".")[1]));
-            return payload.sub || payload.email || "user@watchly.io";
+            return payload.email || payload.sub || "user@watchly.io";
         } catch {
             return "user@watchly.io";
         }
