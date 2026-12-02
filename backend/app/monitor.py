@@ -25,7 +25,8 @@ async def check_websites(website):
         try:
             start_time = datetime.utcnow()
 
-            response = await client.get(website.url, timeout=5, follow_redirects=True)
+            # strip(): URLs saved before the add route trimmed them can carry a pasted tab or space.
+            response = await client.get(website.url.strip(), timeout=5, follow_redirects=True)
             response_time = (datetime.utcnow() - start_time).total_seconds() * 1000  # Convert to ms
 
             # Allows 2xx-3xx as Up for redirects
@@ -36,7 +37,9 @@ async def check_websites(website):
             if uptime == 0:
                 logger.warning(f"⚠️ {website.url} responded with {response.status_code}, marking as DOWN.")
 
-        except httpx.RequestError as e:
+        # InvalidURL is not a RequestError. Left uncaught, one malformed URL aborts the whole
+        # round, so no monitor of any user gets a metric or an alert.
+        except (httpx.RequestError, httpx.InvalidURL) as e:
             # Connection failed - Website is down
             response_time = 0  # ✅ Ensure response_time is not None
             uptime = 0

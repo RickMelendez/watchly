@@ -159,6 +159,19 @@ body {
 }
 
 /* ─── Status Badges ──────────────────────────────────── */
+.badge-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+
 .badge-online {
   display: inline-flex;
   align-items: center;

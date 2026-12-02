@@ -140,8 +140,9 @@ export const fetchWebsiteMetrics = async (websiteId) => {
     const response = await api.get(`/metrics?website_id=${websiteId}&limit=10`);
 
     if (response.data.length > 0) {
-      const validMetrics = response.data.filter(m => m.uptime !== null && !isNaN(m.uptime));  // ✅ Ensure valid metrics
-      if (validMetrics.length === 0) return { uptime: 0, response_time: 0 };  // ✅ Prevent invalid calculations
+      // With no checks yet the API returns one placeholder row without a timestamp; it is not a check.
+      const validMetrics = response.data.filter(m => m.timestamp && m.uptime !== null && !isNaN(m.uptime));
+      if (validMetrics.length === 0) return { uptime: 0, response_time: 0, hasData: false };
 
       const totalUptime = validMetrics.reduce((sum, metric) => sum + metric.uptime, 0);
       const averageUptime = totalUptime / validMetrics.length;
@@ -150,9 +151,10 @@ export const fetchWebsiteMetrics = async (websiteId) => {
       return {
         uptime: averageUptime, // ✅ Ensure valid uptime
         response_time: averageResponseTime || 0,
+        hasData: true,
       };
     } else {
-      return { uptime: 0, response_time: 0 };  // ✅ Default values if no data
+      return { uptime: 0, response_time: 0, hasData: false };
     }
   } catch (error) {
     console.error("API Error:", error.response?.data || error.message);

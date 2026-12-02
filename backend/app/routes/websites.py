@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from flask_restx import Namespace, Resource, fields
 from flask import request, jsonify
 from app import db
@@ -5,6 +7,13 @@ from app.routes.auth import token_required
 
 
 websites_ns = Namespace("websites", description="Manage Websites")
+
+
+def is_valid_monitor_url(url):
+    if any(ch.isspace() or ord(ch) < 32 for ch in url):
+        return False
+    parts = urlsplit(url)
+    return parts.scheme in ("http", "https") and bool(parts.netloc)
 
 #Models
 website_model = websites_ns.model(
@@ -53,8 +62,8 @@ class AddWebsite(Resource):
         from app.models import Website  # Avoid circular imports
 
         data = request.get_json()
-        url = data.get("url", "")
-        name = data.get("name", "")
+        url = str(data.get("url", "")).strip()
+        name = str(data.get("name", "")).strip()
         frequency = data.get("frequency", 5)
 
         #Validate Required Fields
@@ -62,6 +71,8 @@ class AddWebsite(Resource):
             return {"error": "Missing required fields"}, 400
         if len(url) > 200:
             return {"error": "URL must be 200 characters or fewer"}, 400
+        if not is_valid_monitor_url(url):
+            return {"error": "URL must start with http:// or https:// and contain no spaces"}, 400
         if len(name) > 100:
             return {"error": "Name must be 100 characters or fewer"}, 400
         if not isinstance(frequency, int) or not (1 <= frequency <= 1440):

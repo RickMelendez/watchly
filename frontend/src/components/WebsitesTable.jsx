@@ -10,8 +10,11 @@ const formatUrl = (url) => {
   }
 };
 
-const StatusBadge = ({ isDown, responseTime }) => {
+const StatusBadge = ({ isDown, isPending, responseTime }) => {
   const rt = parseFloat(responseTime);
+  if (isPending) {
+    return <span className="badge-pending"><span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--text-muted)", display: "inline-block" }} /> Pending</span>;
+  }
   if (isDown) {
     return <span className="badge-down"><span style={{ width: 6, height: 6, borderRadius: "50%", background: "#ef4444", display: "inline-block" }} /> Down</span>;
   }
@@ -107,8 +110,8 @@ export default function WebsitesTable({ websites, removeWebsite }) {
                           width: 8,
                           height: 8,
                           borderRadius: "50%",
-                          background: site.isDown ? "#ef4444" : "#22c55e",
-                          boxShadow: site.isDown ? "0 0 6px #ef4444" : "0 0 6px #22c55e",
+                          background: site.isPending ? "var(--text-muted)" : site.isDown ? "#ef4444" : "#22c55e",
+                          boxShadow: site.isPending ? "none" : site.isDown ? "0 0 6px #ef4444" : "0 0 6px #22c55e",
                         }}
                       />
                     </div>
@@ -124,7 +127,7 @@ export default function WebsitesTable({ websites, removeWebsite }) {
                 </td>
 
                 {/* Status */}
-                <td><StatusBadge isDown={site.isDown} responseTime={site.response_time} /></td>
+                <td><StatusBadge isDown={site.isDown} isPending={site.isPending} responseTime={site.response_time} /></td>
 
                 {/* Uptime */}
                 <td><UptimeCell value={site.uptime} /></td>
@@ -181,7 +184,7 @@ export default function WebsitesTable({ websites, removeWebsite }) {
                           rows: [
                             ["Uptime", site.uptime || "—"],
                             ["Avg response", site.response_time !== "N/A" ? `${parseFloat(site.response_time || 0).toFixed(0)}ms` : "—"],
-                            ["Status", site.isDown ? "Down" : "Up"],
+                            ["Status", site.isPending ? "Pending" : site.isDown ? "Down" : "Up"],
                           ],
                         },
                         {

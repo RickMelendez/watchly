@@ -52,6 +52,10 @@ export default function WebsiteMonitorUI() {
           if (!site.id) return { ...site, numericUptime: 0, numericResponseTime: 0, uptime: "0%", response_time: "N/A", isDown: true };
           try {
             const m = await fetchWebsiteMetrics(site.id);
+            if (!m.hasData) {
+              // NaN keeps a monitor that has not been checked yet out of the page averages.
+              return { ...site, numericUptime: NaN, numericResponseTime: NaN, uptime: "—", response_time: "N/A", isDown: false, isPending: true };
+            }
             const nu = parseFloat(m.uptime ?? 0);
             const nr = parseFloat(m.response_time ?? 0);
             return {
@@ -92,15 +96,17 @@ export default function WebsiteMonitorUI() {
 
   const handleAddWebsite = async (e) => {
     e.preventDefault();
-    if (!isValidUrl(url)) { setFormError("Please enter a valid URL (e.g. https://example.com)"); return; }
+    // new URL() quietly ignores a pasted leading or trailing tab, so trim before checking and sending.
+    const cleanUrl = url.trim();
+    if (!isValidUrl(cleanUrl)) { setFormError("Please enter a valid URL (e.g. https://example.com)"); return; }
     setLoading(true);
     setFormError("");
     try {
-      await apiAddWebsite({ url, name: url, frequency: selectedFrequency });
+      await apiAddWebsite({ url: cleanUrl, name: cleanUrl, frequency: selectedFrequency });
       fetchWebsites();
       setUrl("");
-    } catch {
-      setFormError("Failed to add website. Please try again.");
+    } catch (err) {
+      setFormError(err.response?.data?.error || "Failed to add website. Please try again.");
     } finally {
       setLoading(false);
     }

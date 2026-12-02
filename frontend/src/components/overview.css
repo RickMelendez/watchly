@@ -142,7 +142,8 @@
 
 .ov-incident li span {
   display: inline-block;
-  min-width: 48px;
+  min-width: 64px;
+  margin-right: 8px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
