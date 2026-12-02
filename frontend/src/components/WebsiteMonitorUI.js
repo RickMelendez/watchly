@@ -9,22 +9,17 @@ import api from "../services/api";
 import { fetchWebsiteMetrics, addWebsite as apiAddWebsite, deleteWebsite } from "../services/api";
 
 export default function WebsiteMonitorUI() {
-  const { websites, setWebsites, loading: initialLoading, fetchWebsites } = useWebsites();
-  const [uptimePercentage, setUptimePercentage] = useState("0.0");
-  const [averageResponseTime, setAverageResponseTime] = useState("0.0");
+  const { websites, loading: initialLoading, fetchWebsites } = useWebsites();
+  const [metricsById, setMetricsById] = useState({});
   const [selectedFrequency, setSelectedFrequency] = useState(60);
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeAlerts, setActiveAlerts] = useState(0);
   // notifications removed
   const [formError, setFormError] = useState("");
-  // statusLoading removed
   const [refreshing, setRefreshing] = useState(false);
 
-  const websitesRef = useRef(websites);
-  const intervalRef = useRef(null);
-
-  useEffect(() => { websitesRef.current = websites; }, [websites]);
+  const latestRequest = useRef(0);
 
   /* ── Alerts polling ──────────────────────────────── */
   const fetchActiveAlerts = useCallback(async () => {
@@ -42,54 +37,60 @@ export default function WebsiteMonitorUI() {
 
   /* ── Status polling ──────────────────────────────── */
   const fetchStatuses = useCallback(async () => {
-    const current = websitesRef.current;
-    if (current.length === 0) return;
-    // statusLoading(true) removed
-    setRefreshing(true);
-    try {
-      const updated = await Promise.all(
-        current.map(async (site) => {
-          if (!site.id) return { ...site, numericUptime: 0, numericResponseTime: 0, uptime: "0%", response_time: "N/A", isDown: true };
-          try {
-            const m = await fetchWebsiteMetrics(site.id);
-            if (!m.hasData) {
-              // NaN keeps a monitor that has not been checked yet out of the page averages.
-              return { ...site, numericUptime: NaN, numericResponseTime: NaN, uptime: "—", response_time: "N/A", isDown: false, isPending: true };
-            }
-            const nu = parseFloat(m.uptime ?? 0);
-            const nr = parseFloat(m.response_time ?? 0);
-            return {
-              ...site,
-              numericUptime: nu,
-              numericResponseTime: nr,
-              uptime: `${(nu * 100).toFixed(1)}%`,
-              response_time: nr > 0 ? nr.toFixed(2) : "N/A",
-              isDown: nu < 0.5,
-            };
-          } catch {
-            return { ...site, numericUptime: 0, numericResponseTime: 0, uptime: "0.0%", response_time: "N/A", isDown: true };
-          }
-        })
-      );
-      setWebsites(updated);
-      const valid = updated.filter((s) => !isNaN(s.numericUptime));
-      const avg = valid.length ? ((valid.reduce((s, x) => s + x.numericUptime, 0) / valid.length) * 100).toFixed(1) : "0.0";
-      setUptimePercentage(avg);
-      const validRt = updated.filter((s) => !isNaN(s.numericResponseTime) && s.numericResponseTime > 0);
-      const avgRt = validRt.length ? (validRt.reduce((s, x) => s + x.numericResponseTime, 0) / validRt.length).toFixed(2) : "0.0";
-      setAverageResponseTime(avgRt);
-    } catch { }
-    finally {
-      // statusLoading(false) removed
+    if (websites.length === 0) {
+      setMetricsById({});
       setRefreshing(false);
+      return;
     }
-  }, [setWebsites]);
+
+    const request = ++latestRequest.current;
+    setRefreshing(true);
+    const results = await Promise.all(websites.map(async ({ id }) => {
+      try {
+        return [id, await fetchWebsiteMetrics(id)];
+      } catch {
+        return [id, null];
+      }
+    }));
+    if (request !== latestRequest.current) return;
+
+    setMetricsById(previous => Object.fromEntries(results.map(([id, metrics]) => {
+      if (typeof metrics?.hasData !== "boolean") {
+        return [id, previous[id] ?? { status: "Unavailable" }];
+      }
+      if (!metrics.hasData) return [id, { status: "Pending" }];
+
+      const uptime = Number(metrics.uptime);
+      const responseTime = Number(metrics.response_time);
+      const status = uptime < 0.5 ? "Down" : responseTime > 500 ? "Slow" : "Online";
+      return [id, {
+        status,
+        numericUptime: uptime,
+        numericResponseTime: responseTime,
+        uptime: `${(uptime * 100).toFixed(1)}%`,
+        response_time: responseTime > 0 ? responseTime.toFixed(2) : "N/A",
+      }];
+    })));
+    setRefreshing(false);
+  }, [websites]);
 
   useEffect(() => {
     fetchStatuses();
-    intervalRef.current = setInterval(fetchStatuses, 10000);
-    return () => clearInterval(intervalRef.current);
+    const interval = setInterval(fetchStatuses, 10000);
+    return () => {
+      clearInterval(interval);
+      latestRequest.current += 1;
+    };
   }, [fetchStatuses]);
+
+  const monitoredWebsites = websites.map(site => ({
+    ...site,
+    ...metricsById[site.id],
+    status: metricsById[site.id]?.status ?? "Loading…",
+  }));
+  const uptimes = monitoredWebsites.map(site => site.numericUptime).filter(Number.isFinite);
+  const responseTimes = monitoredWebsites.map(site => site.numericResponseTime).filter(time => time > 0);
+  const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
 
   /* ── Add website ──────────────────────────────────── */
   const isValidUrl = (u) => { try { new URL(u); return true; } catch { return false; } };
@@ -119,8 +120,8 @@ export default function WebsiteMonitorUI() {
   /* ── Stats config ────────────────────────────────── */
   const stats = [
     { icon: Globe, title: "Websites Monitored", value: websites.length, color: "text-blue-400" },
-    { icon: Activity, title: "Uptime", value: `${uptimePercentage}%` },
-    { icon: Clock, title: "Avg Response Time", value: `${averageResponseTime} ms` },
+    { icon: Activity, title: "Uptime", value: uptimes.length ? `${(average(uptimes) * 100).toFixed(1)}%` : "—" },
+    { icon: Clock, title: "Avg Response Time", value: responseTimes.length ? `${average(responseTimes).toFixed(2)} ms` : "—" },
     { icon: AlertTriangle, title: "Active Alerts", value: activeAlerts },
   ];
 
@@ -237,7 +238,7 @@ export default function WebsiteMonitorUI() {
           </div>
         </div>
 
-        <WebsitesTable websites={websites} removeWebsite={removeWebsite} />
+        <WebsitesTable websites={monitoredWebsites} removeWebsite={removeWebsite} />
       </div>
     </DashboardLayout>
   );
