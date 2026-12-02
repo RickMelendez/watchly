@@ -55,6 +55,7 @@ export const loginUser = async (userData) => {
   }
   return response;
 };
+export const getProfile = () => api.get("/auth/profile");
 
 // Websites
 export const getWebsites = () => api.get("/websites");

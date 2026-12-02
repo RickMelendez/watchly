@@ -1,257 +1,200 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Globe, AlertTriangle, CheckCircle2, XCircle, Activity } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+
 import DashboardLayout from "./DashboardLayout";
 import { getDashboardSummary } from "../services/api";
-import { OrbitalLoader } from "./ui/orbital-loader";
-import {
-    AreaChart, Area, XAxis, YAxis, CartesianGrid,
-    Tooltip as RechartsTooltip, ResponsiveContainer,
-    PieChart, Pie, Cell
-} from "recharts";
+import "./overview.css";
 
-const STATUS_COLORS = ["#10B981", "#EF4444"];
+const REFRESH_MS = 30000;
+const INK = "#0E1430";
+const MAX_INCIDENT_ROWS = 3;
 
-const DashboardHome = () => {
+const STATUS_LABEL = { up: "Up", down: "Down", slow: "Slow" };
+
+function today() {
+    return new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+}
+
+// The backend stores naive UTC timestamps; without the Z the browser would read them as local time.
+function toLocalTime(iso) {
+    const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z");
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatMs(value) {
+    return value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`;
+}
+
+export default function DashboardHome() {
+    const navigate = useNavigate();
     const [summary, setSummary] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const [loadError, setLoadError] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
 
     const load = useCallback(async () => {
+        setRefreshing(true);
         try {
             const res = await getDashboardSummary();
             setSummary(res.data);
-        } catch (err) {
-            setError("Failed to load dashboard data.");
+            setLoadError(false);
+        } catch {
+            setLoadError(true);
         } finally {
-            setLoading(false);
+            setRefreshing(false);
         }
     }, []);
 
     useEffect(() => {
         load();
-        const interval = setInterval(load, 30000); // refresh every 30s
+        const interval = setInterval(load, REFRESH_MS);
         return () => clearInterval(interval);
     }, [load]);
 
-    if (loading) {
-        return (
-            <DashboardLayout pageTitle="Infrastructure Overview">
-                <div style={{ display: "flex", justifyContent: "center", padding: "3rem" }}>
-                    <OrbitalLoader />
-                </div>
-            </DashboardLayout>
-        );
-    }
+    const layoutProps = {
+        pageTitle: "Overview",
+        subtitle: `${today()} · refreshes every 30 s`,
+        onRefresh: load,
+        refreshing,
+        alertCount: summary?.active_alerts || 0,
+    };
 
-    if (error) {
+    if (!summary) {
         return (
-            <DashboardLayout pageTitle="Infrastructure Overview">
-                <div className="surface" style={{ padding: "2rem", textAlign: "center", color: "#EF4444" }}>
-                    {error}
-                </div>
+            <DashboardLayout {...layoutProps}>
+                {loadError ? (
+                    <div className="ov-card ov-message">
+                        <p>Could not reach the Watchly API. It can take a minute to wake up.</p>
+                        <button className="btn-ghost" onClick={load}>Try again</button>
+                    </div>
+                ) : (
+                    <div className="ov-card ov-message"><p>Loading your monitors…</p></div>
+                )}
             </DashboardLayout>
         );
     }
 
     const {
-        websites_count = 0,
-        avg_response_time = 0,
-        active_alerts = 0,
-        uptime_percentage = 0,
-        response_trend = [],
-        recent_alerts = [],
-        website_statuses = [],
-    } = summary || {};
-
-    const upCount = website_statuses.filter(s => s.status === "up").length;
-    const downCount = website_statuses.filter(s => s.status === "down").length;
-    const pieData = [
-        { name: "Up", value: upCount || 0 },
-        { name: "Down", value: downCount || 0 },
-    ].filter(d => d.value > 0);
-
-    const kpiCards = [
-        { title: "Websites Monitored", value: websites_count, icon: Globe, color: "#10B981" },
-        { title: "Avg Response Time", value: `${avg_response_time} ms`, icon: Activity, color: "#3B82F6" },
-        { title: "Active Alerts", value: active_alerts, icon: AlertTriangle, color: active_alerts > 0 ? "#EF4444" : "#10B981" },
-        { title: "Overall Uptime", value: `${uptime_percentage}%`, icon: CheckCircle2, color: uptime_percentage >= 99 ? "#10B981" : uptime_percentage >= 95 ? "#F59E0B" : "#EF4444" },
-    ];
+        websites_count: total = 0,
+        avg_response_time: avgResponse = 0,
+        active_alerts: openAlerts = 0,
+        uptime_percentage: uptime = 0,
+        response_trend: trend = [],
+        recent_alerts: alerts = [],
+        website_statuses: sites = [],
+    } = summary;
+    const down = sites.filter((s) => s.status === "down");
+    const upCount = total - down.length;
+    const hasMonitors = total > 0;
 
     return (
-        <DashboardLayout pageTitle="Infrastructure Overview" alertCount={active_alerts} onRefresh={load}>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", margin: "0 0 1.5rem 0" }}>
-                High-level metrics across all monitored services
-            </p>
+        <DashboardLayout {...layoutProps}>
+            {loadError && (
+                <div className="ov-banner">Showing the last data loaded. The API did not answer the latest refresh.</div>
+            )}
 
-            {/* KPI Cards */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "1rem", marginBottom: "1.5rem" }}>
-                {kpiCards.map((card, i) => {
-                    const Icon = card.icon;
-                    return (
-                        <div key={i} className="surface" style={{ padding: "1.25rem" }}>
-                            <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 500, marginBottom: "0.5rem" }}>
-                                {card.title}
-                            </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                                <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--text-primary)", fontFamily: "JetBrains Mono, monospace" }}>
-                                    {card.value}
-                                </div>
-                                <Icon size={18} color={card.color} />
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+            <section className="ov-kpis">
+                <Kpi label="Monitors up" value={hasMonitors ? `${upCount} of ${total}` : "0"}
+                     hint={!hasMonitors ? "Add your first monitor" : down.length ? `${down.length} down: ${down[0].name}` : "All responding"}
+                     tone={down.length ? "down" : null} />
+                <Kpi label="Uptime" value={hasMonitors ? `${uptime}%` : "—"}
+                     hint={hasMonitors ? `Latest check across ${total} monitor${total === 1 ? "" : "s"}` : "No checks yet"} />
+                <Kpi label="Average response" value={hasMonitors ? formatMs(avgResponse) : "—"}
+                     hint={hasMonitors ? "Latest check, all monitors" : "No checks yet"} />
+                <Kpi label="Open incidents" value={openAlerts}
+                     hint={alerts.length ? `Latest at ${toLocalTime(alerts[0].timestamp)}` : "None open"}
+                     tone={openAlerts ? "down" : null} />
+            </section>
 
-            {/* Charts Row */}
-            <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "1rem", marginBottom: "1.5rem" }}>
-                {/* Response Time Trend */}
-                <div className="surface" style={{ padding: "1.5rem", height: "300px", display: "flex", flexDirection: "column" }}>
-                    <h3 style={{ margin: "0 0 1.5rem 0", fontSize: "0.9375rem", fontWeight: 600 }}>
-                        Response Time — Last 24h
-                    </h3>
-                    <div style={{ flex: 1, minHeight: 0 }}>
-                        {response_trend.length === 0 ? (
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--text-muted)", fontSize: "0.875rem" }}>
-                                No data yet — add websites to start monitoring
-                            </div>
+            <section className="ov-row">
+                <div className="ov-card ov-chart">
+                    <div className="ov-card__head">
+                        <h2>Response time, last 24 hours</h2>
+                        <span>Average of all monitors</span>
+                    </div>
+                    <div className="ov-chart__body">
+                        {trend.length === 0 ? (
+                            <p className="ov-empty">The chart fills in after the first checks run.</p>
                         ) : (
                             <ResponsiveContainer width="100%" height="100%">
-                                <AreaChart data={response_trend} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                                    <defs>
-                                        <linearGradient id="rtGrad" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.3} />
-                                            <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
-                                        </linearGradient>
-                                    </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                                    <XAxis dataKey="time" stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} />
-                                    <YAxis stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={v => `${v}ms`} />
-                                    <RechartsTooltip
-                                        contentStyle={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border)", borderRadius: 8, fontSize: "0.8rem" }}
-                                        itemStyle={{ color: "var(--text-primary)" }}
-                                        labelStyle={{ color: "var(--text-secondary)" }}
-                                        formatter={v => [`${v} ms`, "Avg Response"]}
+                                <LineChart data={trend} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                                    <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
+                                    <XAxis dataKey="time" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
+                                    <YAxis stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}`} />
+                                    <Tooltip
+                                        contentStyle={{ background: "#fff", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13 }}
+                                        formatter={(v) => [formatMs(v), "Average"]}
                                     />
-                                    <Area type="monotone" dataKey="response_time" stroke="#3B82F6" strokeWidth={2} fillOpacity={1} fill="url(#rtGrad)" />
-                                </AreaChart>
+                                    <Line type="monotone" dataKey="response_time" stroke={INK} strokeWidth={1.75} dot={false} activeDot={{ r: 4, fill: "#FFC629", stroke: INK }} />
+                                </LineChart>
                             </ResponsiveContainer>
                         )}
                     </div>
                 </div>
 
-                {/* Website Status Pie */}
-                <div className="surface" style={{ padding: "1.5rem", height: "300px", display: "flex", flexDirection: "column" }}>
-                    <h3 style={{ margin: "0 0 1rem 0", fontSize: "0.9375rem", fontWeight: 600 }}>Website Status</h3>
-                    {pieData.length === 0 ? (
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", flex: 1, color: "var(--text-muted)", fontSize: "0.875rem" }}>
-                            No websites yet
-                        </div>
-                    ) : (
-                        <>
-                            <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <PieChart>
-                                        <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={75} paddingAngle={4} dataKey="value" stroke="none">
-                                            {pieData.map((_, idx) => (
-                                                <Cell key={idx} fill={STATUS_COLORS[idx]} />
-                                            ))}
-                                        </Pie>
-                                        <RechartsTooltip
-                                            contentStyle={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border)", borderRadius: 8, fontSize: "0.8rem" }}
-                                            itemStyle={{ color: "var(--text-primary)" }}
-                                            labelStyle={{ color: "var(--text-secondary)" }}
-                                        />
-                                    </PieChart>
-                                </ResponsiveContainer>
-                                {/* Center label */}
-                                <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center", pointerEvents: "none" }}>
-                                    <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "var(--text-primary)", fontFamily: "JetBrains Mono, monospace", lineHeight: 1 }}>
-                                        {upCount + downCount}
-                                    </div>
-                                    <div style={{ fontSize: "0.6rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "0.2rem" }}>
-                                        sites
-                                    </div>
-                                </div>
-                            </div>
-                            <div style={{ display: "flex", gap: "1.5rem", justifyContent: "center", marginTop: "0.75rem" }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.8rem", color: "#10B981", fontWeight: 600 }}>
-                                    <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#10B981" }} />
-                                    Up &nbsp;<span style={{ fontFamily: "JetBrains Mono, monospace" }}>({upCount})</span>
-                                </div>
-                                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.8rem", color: "#EF4444", fontWeight: 600 }}>
-                                    <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#EF4444" }} />
-                                    Down &nbsp;<span style={{ fontFamily: "JetBrains Mono, monospace" }}>({downCount})</span>
-                                </div>
-                            </div>
-                        </>
-                    )}
-                </div>
-            </div>
-
-            {/* Bottom Row */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-                {/* Website Statuses */}
-                <div className="surface" style={{ padding: "1.5rem" }}>
-                    <h3 style={{ margin: "0 0 1rem 0", fontSize: "0.9375rem", fontWeight: 600 }}>Monitored Websites</h3>
-                    {website_statuses.length === 0 ? (
-                        <p style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>No websites monitored yet.</p>
-                    ) : (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                            {website_statuses.map((site, i) => (
-                                <div key={site.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: i < website_statuses.length - 1 ? "0.75rem" : 0, borderBottom: i < website_statuses.length - 1 ? "1px solid var(--border-subtle)" : "none" }}>
-                                    <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                                        {site.status === "up"
-                                            ? <CheckCircle2 size={14} color="#10B981" />
-                                            : <XCircle size={14} color="#EF4444" />
-                                        }
-                                        <div>
-                                            <div style={{ fontSize: "0.875rem", fontWeight: 500, color: "var(--text-primary)" }}>{site.name}</div>
-                                            <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", fontFamily: "JetBrains Mono, monospace" }}>{site.url.replace(/^https?:\/\//, "")}</div>
-                                        </div>
-                                    </div>
-                                    <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: "0.75rem", fontWeight: 600, color: site.status === "up" ? "#10B981" : "#EF4444", fontFamily: "JetBrains Mono, monospace" }}>
-                                            {site.response_time} ms
-                                        </div>
-                                        <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>{site.uptime_pct}% uptime</div>
-                                    </div>
-                                </div>
+                {alerts.length ? (
+                    <div className="ov-card ov-incident">
+                        <span className="ov-pill ov-pill--down">Down</span>
+                        <h2>{alerts[0].website_name}</h2>
+                        <p>{alerts[0].alert_type} since {toLocalTime(alerts[0].timestamp)}</p>
+                        <ul>
+                            {alerts.slice(0, MAX_INCIDENT_ROWS).map((a) => (
+                                <li key={a.id}>
+                                    <span>{toLocalTime(a.timestamp)}</span>
+                                    {a.website_name}: {a.alert_type}
+                                </li>
                             ))}
-                        </div>
-                    )}
-                </div>
+                        </ul>
+                        <button className="ov-incident__btn" onClick={() => navigate("/dashboard/incidents")}>Open incident</button>
+                    </div>
+                ) : (
+                    <div className="ov-card ov-calm">
+                        <span className="ov-pill ov-pill--up">All clear</span>
+                        <h2>{hasMonitors ? "Nothing needs you." : "Nothing to watch yet."}</h2>
+                        <p>
+                            {hasMonitors
+                                ? "Every monitor answered its last check. You'll hear about the ones that don't."
+                                : "Add a URL and Watchly checks it every 30 seconds."}
+                        </p>
+                        {!hasMonitors && (
+                            <button className="btn-accent" onClick={() => navigate("/dashboard/websites")}>Add monitor</button>
+                        )}
+                    </div>
+                )}
+            </section>
 
-                {/* Active Alerts */}
-                <div className="surface" style={{ padding: "1.5rem" }}>
-                    <h3 style={{ margin: "0 0 1rem 0", fontSize: "0.9375rem", fontWeight: 600 }}>Active Alerts</h3>
-                    {recent_alerts.length === 0 ? (
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#10B981", fontSize: "0.875rem" }}>
-                            <CheckCircle2 size={14} />
-                            All systems operational
-                        </div>
-                    ) : (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                            {recent_alerts.map((alert, i) => (
-                                <div key={alert.id} style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", paddingBottom: i < recent_alerts.length - 1 ? "0.75rem" : 0, borderBottom: i < recent_alerts.length - 1 ? "1px solid var(--border-subtle)" : "none" }}>
-                                    <div style={{ background: "rgba(239,68,68,0.1)", padding: "0.35rem", borderRadius: 6, flexShrink: 0 }}>
-                                        <AlertTriangle size={13} color="#EF4444" />
-                                    </div>
-                                    <div>
-                                        <div style={{ fontSize: "0.875rem", fontWeight: 500, color: "var(--text-primary)" }}>{alert.website_name}</div>
-                                        <div style={{ fontSize: "0.75rem", color: "#EF4444", fontFamily: "JetBrains Mono, monospace" }}>{alert.alert_type}</div>
-                                        <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", marginTop: "0.1rem" }}>
-                                            {new Date(alert.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
+            <section className="ov-card ov-table">
+                <table>
+                    <thead>
+                        <tr><th>Status</th><th>Monitor</th><th>Uptime</th><th>Response</th></tr>
+                    </thead>
+                    <tbody>
+                        {sites.length === 0 ? (
+                            <tr><td colSpan={4} className="ov-empty">No monitors yet.</td></tr>
+                        ) : sites.map((site) => (
+                            <tr key={site.id}>
+                                <td><span className={`ov-pill ov-pill--${site.status}`}>{STATUS_LABEL[site.status] || site.status}</span></td>
+                                <td>
+                                    <div className="ov-site">{site.name}</div>
+                                    <div className="ov-url">{site.url.replace(/^https?:\/\//, "")}</div>
+                                </td>
+                                <td className="ov-num">{site.uptime_pct}%</td>
+                                <td className="ov-num">{site.response_time ? formatMs(site.response_time) : "—"}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </section>
         </DashboardLayout>
     );
-};
+}
 
-export default DashboardHome;
+function Kpi({ label, value, hint, tone }) {
+    return (
+        <div className="ov-card ov-kpi">
+            <div className="ov-kpi__label">{label}</div>
+            <div className={`ov-kpi__value${tone ? ` ov-kpi__value--${tone}` : ""}`}>{value}</div>
+            <div className="ov-kpi__hint">{hint}</div>
+        </div>
+    );
+}

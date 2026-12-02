@@ -137,7 +137,7 @@ export default function WebsiteMonitorUI() {
 
   return (
     <DashboardLayout
-      pageTitle="Dashboard"
+      pageTitle="Websites"
       alertCount={activeAlerts}
       refreshing={refreshing}
       onRefresh={fetchStatuses}
