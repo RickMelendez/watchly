@@ -138,6 +138,76 @@ class OtelSpan(db.Model):
     error_message    = db.Column(db.Text,        nullable=True)
 
 
+class Project(db.Model):
+    """A customer app that sends its own telemetry to Watchly with a per-project ingest key."""
+    __tablename__ = 'project'
+
+    id               = db.Column(db.Integer, primary_key=True)
+    user_id          = db.Column(db.Integer, db.ForeignKey('user.id', ondelete="CASCADE"), nullable=False, index=True)
+    name             = db.Column(db.String(100), nullable=False)
+    # Only the SHA-256 of the key is stored; the key itself is shown once, at creation.
+    ingest_key_hash  = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    key_prefix       = db.Column(db.String(12), nullable=False)
+    # Salt for pseudonymous end-user ids, so the same user id hashes differently in each project.
+    user_salt        = db.Column(db.String(32), nullable=False)
+    created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    last_received_at = db.Column(db.DateTime, nullable=True)
+
+
+class Span(db.Model):
+    """One OTLP span from a customer app: an HTTP request, an agent run, a model call or a tool call.
+
+    Only allowlisted metadata is kept. Prompts, responses, bodies, headers and query strings never
+    reach this table.
+    """
+    __tablename__ = 'span'
+    __table_args__ = (
+        db.UniqueConstraint('project_id', 'trace_id', 'span_id', name='uq_span_identity'),
+        db.Index('ix_span_project_start', 'project_id', 'start_time'),
+    )
+
+    id             = db.Column(db.Integer, primary_key=True)
+    project_id     = db.Column(db.Integer, db.ForeignKey('project.id', ondelete="CASCADE"), nullable=False)
+    trace_id       = db.Column(db.String(32), nullable=False, index=True)
+    span_id        = db.Column(db.String(16), nullable=False)
+    parent_span_id = db.Column(db.String(16), nullable=True)
+    service        = db.Column(db.String(100), nullable=False, default="unknown")
+    environment    = db.Column(db.String(50),  nullable=False, default="unknown")
+    name           = db.Column(db.String(200), nullable=False)
+    kind           = db.Column(db.String(10),  nullable=False)   # server | client | internal | producer | consumer
+    category       = db.Column(db.String(10),  nullable=False)   # http | agent | llm | tool | other
+    start_time     = db.Column(db.DateTime, nullable=False)
+    duration_ms    = db.Column(db.Float, nullable=False)
+    status         = db.Column(db.String(10), nullable=False, default="ok")  # ok | error
+    error_type     = db.Column(db.String(100), nullable=True)
+    http_method    = db.Column(db.String(10),  nullable=True)
+    http_route     = db.Column(db.String(200), nullable=True)
+    http_status    = db.Column(db.Integer,     nullable=True)
+    synthetic      = db.Column(db.Boolean, nullable=False, default=False)
+    user_hash      = db.Column(db.String(16),  nullable=True)
+    session_hash   = db.Column(db.String(16),  nullable=True)
+    agent_id       = db.Column(db.String(100), nullable=True)
+    operation      = db.Column(db.String(50),  nullable=True)   # gen_ai.operation.name
+    provider       = db.Column(db.String(50),  nullable=True)
+    model          = db.Column(db.String(100), nullable=True)
+    tool_name      = db.Column(db.String(100), nullable=True)
+    input_tokens   = db.Column(db.Integer, nullable=True)
+    output_tokens  = db.Column(db.Integer, nullable=True)
+    ttft_ms        = db.Column(db.Float,   nullable=True)
+    attempt        = db.Column(db.Integer, nullable=True)
+    step           = db.Column(db.String(50), nullable=True)
+    received_at    = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class CronLease(db.Model):
+    """One row per scheduled job. A process owns the job while locked_until is in the future."""
+    __tablename__ = 'cron_lease'
+
+    name         = db.Column(db.String(50), primary_key=True)
+    holder       = db.Column(db.String(64), nullable=False, default="")
+    locked_until = db.Column(db.DateTime,   nullable=False)
+
+
 #Pipeline Model
 class Pipeline(db.Model):
     __tablename__ = 'pipeline'

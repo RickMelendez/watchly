@@ -2,8 +2,18 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Activity, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
 import DashboardLayout from "./DashboardLayout";
 import useWebsites from "../hooks/useWebsites";
-import { fetchWebsiteMetrics } from "../services/api";
+import { fetchWebsiteMetrics, getUptimeHistory } from "../services/api";
 import { OrbitalLoader } from "./ui/orbital-loader";
+
+// Turn a real "last incident" timestamp into a human label
+const formatLastIncident = (isoTimestamp, currentlyDown) => {
+    if (currentlyDown) return "Ongoing";
+    if (!isoTimestamp) return "None";
+    const days = Math.floor((Date.now() - new Date(isoTimestamp).getTime()) / 86400000);
+    if (days <= 0) return "Today";
+    if (days === 1) return "1 day ago";
+    return `${days} days ago`;
+};
 
 const UptimePage = () => {
     const { websites, loading: initialLoading } = useWebsites();
@@ -23,25 +33,21 @@ const UptimePage = () => {
                     metrics = await fetchWebsiteMetrics(site.id);
                 } catch { }
 
-                // Generate a mock 90-day history for the UI, biased towards operational
-                const history = Array.from({ length: 90 }).map((_, i) => {
-                    // Make it look realistic. Mostly operational.
-                    const rand = Math.random();
-                    if (rand > 0.98) return "down";
-                    if (rand > 0.95) return "degraded";
-                    return "operational";
-                });
-
-                // Ensure the most recent day matches the actual current status roughly
-                const isCurrentlyDown = (parseFloat(metrics.uptime) < 0.5);
-                history[89] = isCurrentlyDown ? "down" : "operational";
+                // Real per-day history from the backend (no fabricated values)
+                let history = [];
+                let lastIncident = "None";
+                try {
+                    const res = await getUptimeHistory(site.id, 90);
+                    history = res.data.history || [];
+                    lastIncident = formatLastIncident(res.data.last_incident, res.data.currently_down);
+                } catch { }
 
                 return {
                     ...site,
                     uptimePercent: ((metrics.uptime || 0) * 100).toFixed(2),
                     avgResponse: (metrics.response_time || 0).toFixed(0),
                     history,
-                    lastIncident: isCurrentlyDown ? "Ongoing" : (Math.random() > 0.5 ? `${Math.floor(Math.random() * 30) + 1} days ago` : "None"),
+                    lastIncident,
                 };
             })
         );
@@ -106,6 +112,9 @@ const UptimePage = () => {
                             <div style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
                                 <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#EF4444" }} /> Down
                             </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                                <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#2a2a2a" }} /> No data
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -164,20 +173,29 @@ const UptimePage = () => {
                                 </div>
                             </div>
 
-                            {/* 90-Day Bar Chart */}
+                            {/* 90-Day Bar Chart (real data; gray = no checks recorded that day) */}
                             <div style={{ display: "flex", gap: "2px", height: "32px", width: "100%" }}>
-                                {site.history.map((status, i) => (
-                                    <div
-                                        key={i}
-                                        style={{
-                                            flex: 1,
-                                            borderRadius: 2,
-                                            background: status === "operational" ? "#10B981" : (status === "degraded" ? "#F59E0B" : "#EF4444"),
-                                            opacity: 0.85
-                                        }}
-                                        title={`Day ${i + 1}: ${status}`}
-                                    />
-                                ))}
+                                {site.history.map((day, i) => {
+                                    const color = day.status === "operational" ? "#10B981"
+                                        : day.status === "degraded" ? "#F59E0B"
+                                        : day.status === "down" ? "#EF4444"
+                                        : "#2a2a2a"; // no_data
+                                    const label = day.status === "no_data"
+                                        ? `${day.date}: no data`
+                                        : `${day.date}: ${day.status} (${day.uptime}% uptime)`;
+                                    return (
+                                        <div
+                                            key={day.date || i}
+                                            style={{
+                                                flex: 1,
+                                                borderRadius: 2,
+                                                background: color,
+                                                opacity: day.status === "no_data" ? 0.5 : 0.85,
+                                            }}
+                                            title={label}
+                                        />
+                                    );
+                                })}
                             </div>
 
                             {/* X-axis labels */}

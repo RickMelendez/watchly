@@ -2,7 +2,8 @@ from flask import request
 from flask_restx import Namespace, Resource, fields
 from app.models import Metric, Website
 from app import db
-from datetime import datetime
+from datetime import datetime, timedelta
+from collections import defaultdict
 from app.routes.auth import token_required
 
 metrics_ns = Namespace('metrics', description="Website Metrics Endpoints")
@@ -37,6 +38,10 @@ class GetMetrics(Resource):
 
         if not website_id:
             return {"error": "Website ID is required"}, 400
+
+        # Only let a user read metrics for their own websites
+        if not Website.query.filter_by(id=website_id, user_id=current_user.id).first():
+            return {"error": "Website not found"}, 404
 
         query = Metric.query.filter_by(website_id=website_id).order_by(Metric.timestamp.desc())
 
@@ -79,6 +84,10 @@ class AddMetric(Resource):
         if not website_id or response_time is None or uptime is None:
             return {"error": "Missing required fields"}, 400
 
+        # Only let a user write metrics for their own websites
+        if not Website.query.filter_by(id=website_id, user_id=current_user.id).first():
+            return {"error": "Website not found"}, 404
+
         new_metric = Metric(
             website_id=website_id,
             response_time=response_time,
@@ -99,6 +108,96 @@ class AddMetric(Resource):
                 "timestamp": new_metric.timestamp.isoformat()
             }
         }, 201
+
+# Route to fetch REAL per-day uptime history (no fabricated data)
+@metrics_ns.route('/uptime-history')
+class UptimeHistory(Resource):
+    @metrics_ns.response(200, "Uptime history retrieved successfully!")
+    @metrics_ns.response(400, "Website ID is required")
+    @metrics_ns.response(404, "Website not found")
+    @token_required
+    def get(self, current_user):
+        """Return real per-day uptime status for the last N days for a website.
+
+        Each day is bucketed from the stored Metric rows (the monitor records one
+        every 30s). A day with no checks is reported as "no_data" — never faked.
+        """
+        website_id = request.args.get('website_id', type=int)
+        days = request.args.get('days', type=int, default=90)
+
+        if not website_id:
+            return {"error": "Website ID is required"}, 400
+
+        # Only let a user see history for their own websites
+        website = Website.query.filter_by(id=website_id, user_id=current_user.id).first()
+        if not website:
+            return {"error": "Website not found"}, 404
+
+        days = max(1, min(days, 365))  # clamp to a sane range
+        cutoff = datetime.utcnow() - timedelta(days=days)
+
+        metrics = (
+            Metric.query
+            .filter(Metric.website_id == website_id, Metric.timestamp >= cutoff)
+            .order_by(Metric.timestamp.asc())
+            .all()
+        )
+
+        # Bucket uptime samples by calendar day (UTC)
+        buckets = defaultdict(list)
+        for m in metrics:
+            buckets[m.timestamp.date()].append(m.uptime)
+
+        history = []
+        today = datetime.utcnow().date()
+        for i in range(days - 1, -1, -1):  # oldest -> today
+            day = today - timedelta(days=i)
+            samples = buckets.get(day)
+            if not samples:
+                history.append({"date": day.isoformat(), "status": "no_data", "uptime": None})
+                continue
+            avg = sum(samples) / len(samples)
+            if avg >= 0.99:
+                status = "operational"
+            elif avg >= 0.5:
+                status = "degraded"
+            else:
+                status = "down"
+            history.append({
+                "date": day.isoformat(),
+                "status": status,
+                "uptime": round(avg * 100, 2),
+            })
+
+        # Overall uptime across the whole window (only counting days with data)
+        all_samples = [u for samples in buckets.values() for u in samples]
+        overall_uptime = round(sum(all_samples) / len(all_samples) * 100, 2) if all_samples else None
+
+        # Most recent down sample = last incident
+        last_down = (
+            Metric.query
+            .filter(Metric.website_id == website_id, Metric.uptime == 0)
+            .order_by(Metric.timestamp.desc())
+            .first()
+        )
+
+        # Currently down? = latest sample is a 0
+        latest = (
+            Metric.query
+            .filter_by(website_id=website_id)
+            .order_by(Metric.timestamp.desc())
+            .first()
+        )
+
+        return {
+            "website_id": website_id,
+            "days": days,
+            "history": history,
+            "overall_uptime": overall_uptime,
+            "last_incident": last_down.timestamp.isoformat() if last_down else None,
+            "currently_down": bool(latest and latest.uptime == 0),
+        }, 200
+
 
 @sites_ns.route('/<int:website_id>/frequency')
 class UpdateFrequency(Resource):

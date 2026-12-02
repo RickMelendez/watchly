@@ -36,3 +36,6 @@ Thumbs.db
 
 # Cloudflare
 .wrangler/
+
+# Local SQLite database (dev only; production uses Postgres)
+backend/instance/

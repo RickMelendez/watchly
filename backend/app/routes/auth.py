@@ -59,8 +59,6 @@ def token_required(f):
                 if auth_header.startswith("Bearer "):
                     token = auth_header.split(" ")[1]
 
-            print("Recieved Token:", token)
-
             if not token:
                 logger.warning("Unauthorized access attempt: Missing token")
                 return {"error": "Token is missing!"}, 401
@@ -68,10 +66,8 @@ def token_required(f):
             try:
                 #Decode token
                 data = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-                print(f"Debug: Decoded Token Data - {data}")
                 #Fetch user from database
                 current_user = db.session.get(User, data["user_id"])
-                print(f"Debug: Retrieved User - {current_user}")
 
                 if not isinstance(current_user, User):
                     logger.warning("Unauthorized access attempt: Invalid token")
@@ -236,14 +232,6 @@ class UserProfile(Resource):
             "name": current_user.name,
             "email": current_user.email
         }, 200
-
-#List all users
-@auth_ns.route("/users")
-class UserList(Resource):
-    def get(self):
-        """Return all users"""
-        users = User.query.all()
-        return [{"id": u.id, "name": u.name, "email": u.email} for u in users], 200
 
 #Change User Password
 @auth_ns.route('/change-password')

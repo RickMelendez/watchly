@@ -1,0 +1,9 @@
+.git
+**/.env
+**/.env.*
+**/__pycache__
+**/*.pyc
+backend/venv
+backend/instance
+frontend
+cron-worker

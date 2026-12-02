@@ -9,7 +9,7 @@ from opentelemetry.instrumentation.flask import FlaskInstrumentor
 logger = logging.getLogger(__name__)
 
 # URL path prefixes that are too noisy to store (health checks, Swagger UI, static assets)
-_SKIP_PREFIXES = ("/healthz", "/status", "/docs", "/swagger", "/static", "/_")
+_SKIP_PREFIXES = ("/healthz", "/status", "/docs", "/swagger", "/static", "/_", "/internal", "/v1/")
 
 
 class PostgresSpanExporter(SpanExporter):
@@ -94,6 +94,6 @@ def setup_telemetry(app):
 
     FlaskInstrumentor().instrument_app(
         app,
-        excluded_urls="healthz,/status$,/docs.*,swagger.*,static.*",
+        excluded_urls="healthz,/status$,/docs.*,swagger.*,static.*,internal.*,v1/.*",
     )
     logger.info("OpenTelemetry tracing initialised — HTTP spans → otel_span table")

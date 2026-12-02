@@ -20,13 +20,13 @@ jwt = JWTManager()
 
 
 def _real_ip():
-    """Return the real client IP, respecting Railway/Cloudflare X-Forwarded-For headers."""
+    """Return the real client IP, respecting proxy X-Forwarded-For headers."""
     xff = flask_request.headers.get("X-Forwarded-For", "")
     return xff.split(",")[0].strip() if xff else flask_request.remote_addr
 
 
 # Global default: 200 requests/minute per IP. Auth routes override with stricter limits.
-# Uses Redis when REDIS_URL env var is set (Railway Redis service), falls back to
+# Uses Redis when REDIS_URL env var is set, falls back to
 # in-memory for local dev. Redis makes limits accurate across all Gunicorn workers.
 limiter = Limiter(
     key_func=_real_ip,
@@ -57,15 +57,17 @@ api = Api(
 def create_app():
     app = Flask(__name__)
     database_url = os.getenv("DATABASE_URL", "sqlite:///watchly.db")
-    if database_url.startswith("postgres://"):
-        database_url = database_url.replace("postgres://", "postgresql://", 1)
+    # SQLAlchemy 2.1 picks psycopg 3 for a bare postgresql:// URL; the image ships psycopg2.
+    for scheme in ("postgres://", "postgresql://"):
+        if database_url.startswith(scheme):
+            database_url = "postgresql+psycopg2://" + database_url[len(scheme):]
 
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["JWT_SECRET_KEY"] = os.getenv("JWT_SECRET_KEY", "supersecretkey")
 
     # FRONTEND_URL = comma-separated list of allowed origins
-    # Set this in Railway Variables tab to your Cloudflare Pages URL
+    # Set this in the Render environment to your Cloudflare Pages URL
     # e.g. FRONTEND_URL=https://watchly.pages.dev,https://watchly.yourdomain.com
     _frontend_env = os.getenv("FRONTEND_URL", "")
     allowed_origins = [o.strip().rstrip("/") for o in _frontend_env.split(",") if o.strip()]
@@ -89,7 +91,7 @@ def create_app():
             supports_credentials=True,
             expose_headers=["Content-Type", "Authorization"],
             allow_headers=["Content-Type", "Authorization"],
-            methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"])
+            methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
 
     db.init_app(app)  # Bind SQLAlchemy to Flask app
     api.init_app(app)  # Initialize Flask-RESTx API
@@ -118,6 +120,7 @@ def create_app():
     from app.routes.security import security_ns
     from app.routes.telemetry import telemetry_ns
     from app.routes.billing import billing_ns
+    from app.routes.projects import projects_ns
 
     api.add_namespace(alerts_ns, path="/alerts")  # Register namespaces
     api.add_namespace(websites_ns, path="/websites")
@@ -134,10 +137,17 @@ def create_app():
     api.add_namespace(security_ns, path="/security")
     api.add_namespace(telemetry_ns, path="/telemetry")
     api.add_namespace(billing_ns, path="/billing")
+    api.add_namespace(projects_ns, path="/projects")
 
     # Initialise OpenTelemetry HTTP tracing (must be after all namespaces are registered)
     from app.telemetry import setup_telemetry
     setup_telemetry(app)
+
+    from app.cron import register_cron_routes
+    register_cron_routes(app)
+
+    from app.ingest import register_ingest_routes
+    register_ingest_routes(app)
 
     @app.route("/", methods=['GET'])
     def index_route():

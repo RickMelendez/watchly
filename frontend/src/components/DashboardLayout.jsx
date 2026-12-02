@@ -15,6 +15,8 @@ import {
     FileText,
     GitBranch,
     Shield,
+    BarChart3,
+    Bot,
 } from "lucide-react";
 
 
@@ -23,6 +25,13 @@ const NAV = [
         group: "OVERVIEW",
         items: [
             { label: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
+        ],
+    },
+    {
+        group: "TELEMETRY",
+        items: [
+            { label: "Traffic", icon: BarChart3, path: "/dashboard/traffic" },
+            { label: "Agent runs", icon: Bot, path: "/dashboard/agent-runs" },
         ],
     },
     {

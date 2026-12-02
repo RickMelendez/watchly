@@ -1,0 +1,81 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap");
+
+/* The public site and the auth screens are always light, whatever theme the dashboard uses. */
+.auth,
+.site {
+  --auth-bg: #ffffff;
+  --auth-surface: #f2f4f7;
+  --auth-ink: #0e1430;
+  --auth-muted: #5a6275;
+  --auth-line: #e3e6ec;
+  --auth-accent: #ffc629;
+  --auth-accent-soft: #fff3cc;
+  --auth-up: #1f9d55;
+  --auth-slow: #e08a00;
+  --auth-down: #d64545;
+
+  background: var(--auth-bg);
+  color: var(--auth-ink);
+  font-family: "Geist", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.site-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--auth-ink);
+  background: var(--auth-accent);
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.site-btn:hover { background: #ffbb00; }
+.site-btn:active { transform: scale(0.98); }
+.site-btn--ink { color: #fff; background: var(--auth-ink); }
+.site-btn--ink:hover { background: #1c2550; }
+.site-btn--ghost { background: transparent; border-color: var(--auth-ink); }
+.site-btn--ghost:hover { background: var(--auth-surface); }
+.site-btn--small { height: 40px; padding: 0 18px; font-size: 15px; }
+
+.site-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--auth-ink);
+  text-decoration: none;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 999px;
+}
+
+.status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status--up { color: var(--auth-up); background: rgba(31, 157, 85, 0.12); }
+.status--slow { color: var(--auth-slow); background: rgba(224, 138, 0, 0.14); }
+.status--down { color: var(--auth-down); background: rgba(214, 69, 69, 0.12); }

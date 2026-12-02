@@ -1,0 +1,119 @@
+@import "../site/site.css";
+
+.pricing__header {
+  position: relative;
+  padding-bottom: 72px;
+}
+
+.pricing__grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pricing__intro {
+  position: relative;
+  padding-top: 64px;
+}
+
+.pricing__intro h1 {
+  margin: 0;
+  font-size: clamp(52px, 6.4vw, 96px);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+
+.pricing__intro p {
+  max-width: 560px;
+  margin: 32px 0 0;
+  font-size: clamp(18px, 1.5vw, 21px);
+  line-height: 1.45;
+}
+
+.pricing__error {
+  margin: 0 0 24px;
+  padding: 12px 16px;
+  font-size: 15px;
+  color: var(--auth-down);
+  background: rgba(214, 69, 69, 0.08);
+  border-radius: 10px;
+}
+
+.pricing__plans {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 32px;
+  background: var(--auth-surface);
+  border-radius: 16px;
+}
+
+.plan--highlighted { background: var(--auth-accent); }
+
+.plan h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.plan__price { margin: 0; }
+
+.plan__price span {
+  font-size: 64px;
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+.plan__price small { margin-left: 6px; font-size: 16px; }
+
+.plan__description { margin: 0; font-size: 16px; line-height: 1.5; min-height: 3em; }
+
+.plan .site-btn { width: 100%; }
+.plan .site-btn:disabled { opacity: 0.6; cursor: progress; }
+
+.plan ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+
+.plan li::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: var(--auth-ink);
+  vertical-align: middle;
+}
+
+.pricing__note {
+  margin: 40px 0 128px;
+  font-size: 16px;
+  color: var(--auth-muted);
+}
+
+@media (max-width: 1100px) {
+  .pricing__plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .pricing__plans { grid-template-columns: 1fr; }
+  .plan { padding: 24px 20px; }
+  .pricing__note { margin-bottom: 96px; }
+}

@@ -6,7 +6,7 @@ const isLocalEnvironment =
 
 const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL ||
-  (isLocalEnvironment ? "http://127.0.0.1:5000" : "https://watchly-production.up.railway.app");
+  (isLocalEnvironment ? "http://127.0.0.1:5000" : "https://watchly-api.onrender.com");
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -64,6 +64,9 @@ export const deleteWebsite = (websiteId) => api.delete(`/websites/delete/${websi
 // Metrics
 export const getMetrics = (websiteId) => api.get(`/metrics?website_id=${websiteId}`);
 export const addMetric = (metricData) => api.post("/metrics/add", metricData);
+// Real per-day uptime history (last `days` days) for a website
+export const getUptimeHistory = (websiteId, days = 90) =>
+  api.get(`/metrics/uptime-history?website_id=${websiteId}&days=${days}`);
 
 // Alerts
 export const getAlerts = (websiteId) => api.get(`/alerts?website_id=${websiteId}`);
@@ -104,6 +107,7 @@ export const getLogs = (level, search) => {
 export const addLog = (data) => api.post("/logs/", data);
 export const deleteLog = (id) => api.delete(`/logs/${id}`);
 export const clearLogs = () => api.delete("/logs/clear");
+export const analyzeLogsWithAI = () => api.post("/logs/analyze");
 
 // API Monitoring
 export const getApiMonitoringSummary = () => api.get("/api-monitoring/summary");
@@ -118,6 +122,16 @@ export const deleteSecurityFinding = (id) => api.delete(`/security/${id}`);
 // Telemetry (OpenTelemetry APM)
 export const getTelemetryRoutes = () => api.get("/telemetry/routes");
 export const getTelemetryTraces = (limit = 50) => api.get(`/telemetry/traces?limit=${limit}`);
+
+// Projects: customer apps that send their own OpenTelemetry data to /v1/traces
+export { API_BASE_URL };
+export const getProjects = () => api.get("/projects");
+export const createProject = (name) => api.post("/projects", { name });
+export const rotateProjectKey = (id) => api.post(`/projects/${id}/rotate-key`);
+export const getProjectFilters = (id) => api.get(`/projects/${id}/filters`);
+export const getProjectTraffic = (id, params) => api.get(`/projects/${id}/traffic`, { params });
+export const getAgentRuns = (id, params) => api.get(`/projects/${id}/runs`, { params });
+export const getTrace = (id, traceId) => api.get(`/projects/${id}/traces/${traceId}`);
 
 // Fetch Website Metrics (Uptime & Response Time)
 export const fetchWebsiteMetrics = async (websiteId) => {

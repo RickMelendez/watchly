@@ -20,7 +20,8 @@ scheduler = BackgroundScheduler()
 async def check_websites(website):
     logger.info(f"🔎 Checking website: {website.url}")
 
-    async with httpx.AsyncClient() as client:
+    # The User-Agent lets a monitored app (and Watchly's own ingest) tell checks apart from real users.
+    async with httpx.AsyncClient(headers={"User-Agent": "Watchly-Synthetic/1.0"}) as client:
         try:
             start_time = datetime.utcnow()
 
@@ -97,7 +98,7 @@ async def check_all_websites(app):
 
 # Function to check alert conditions
 async def check_for_alert(website_id, alert_type, app):
-    from app.utils.email_utils import send_email_via_cloudflare as send_email_async
+    from app.utils.email_utils import send_email as send_email_async
     with app.app_context():
         website = db.session.get(Website, website_id)
         if not website:

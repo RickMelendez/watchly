@@ -20,6 +20,8 @@ httpx
 psycopg2-binary
 opentelemetry-sdk
 opentelemetry-instrumentation-flask
+opentelemetry-proto  # decodes OTLP/protobuf sent by customer apps to /v1/traces
 Flask-Limiter>=3.0
 redis
 stripe
+openai

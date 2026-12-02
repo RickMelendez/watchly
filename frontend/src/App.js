@@ -3,6 +3,7 @@ import {
   Routes,
   Route,
   Navigate,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 
@@ -24,6 +25,8 @@ import IncidentsPage from "./components/IncidentsPage";
 import NotFound from "./components/Common/NotFound";
 import Docs from "./pages/Docs";
 import PricingPage from "./components/PricingPage";
+import TrafficPage from "./components/telemetry/TrafficPage";
+import AgentRunsPage from "./components/telemetry/AgentRunsPage";
 import "./index.css";
 
 function AppRoutes() {
@@ -108,6 +111,14 @@ function AppRoutes() {
         element={user ? <IncidentsPage /> : <Navigate to="/login" replace />}
       />
       <Route
+        path="/dashboard/traffic"
+        element={user ? <TrafficPage /> : <Navigate to="/login" replace />}
+      />
+      <Route
+        path="/dashboard/agent-runs"
+        element={user ? <AgentRunsPage /> : <Navigate to="/login" replace />}
+      />
+      <Route
         path="/dashboard/settings"
         element={user ? <WebsiteMonitorUI /> : <Navigate to="/login" replace />}
       />
@@ -118,8 +129,22 @@ function AppRoutes() {
   );
 }
 
+// The hash router keeps the old scroll position between pages; start each page at the top.
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 function App() {
-  return <AppRoutes />;
+  return (
+    <>
+      <ScrollToTop />
+      <AppRoutes />
+    </>
+  );
 }
 
 export default App;

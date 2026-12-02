@@ -1,0 +1,34 @@
+# Render Blueprint for the Watchly backend (free web service).
+# Values marked sync: false are typed once in the Render dashboard; they never live in git.
+services:
+  - type: web
+    name: watchly-api
+    runtime: docker
+    plan: free
+    region: virginia             # next to the Supabase project in us-east-1
+    branch: feat/development
+    dockerContext: .
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL          # Supabase pooler URL (port 6543) ending in ?sslmode=require
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CRON_SECRET           # same value as the Cloudflare cron Worker's CRON_SECRET
+        sync: false
+      - key: FRONTEND_URL          # your Cloudflare Pages URL, for CORS
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: ALERT_FROM_EMAIL      # leave empty to use onboarding@resend.dev until you verify a domain
+        sync: false
+      - key: WATCHLY_OWNER_EMAIL   # the account that may see Watchly's own traces
+        sync: false
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: RUN_SCHEDULER         # the clock is the Cloudflare cron Worker, not this process
+        value: "false"
+      - key: FLASK_DEBUG
+        value: "false"

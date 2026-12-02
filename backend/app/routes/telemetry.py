@@ -1,3 +1,4 @@
+import os
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -8,6 +9,12 @@ from app.routes.auth import token_required
 from app.models import OtelSpan
 
 telemetry_ns = Namespace('telemetry', description="OpenTelemetry APM Data")
+
+
+def _is_owner(user):
+    """These spans are Watchly's own traffic, which includes every user's requests: only the operator sees them."""
+    owner = os.getenv("WATCHLY_OWNER_EMAIL", "").strip().lower()
+    return bool(owner) and user.email.lower() == owner
 
 
 def _percentile(sorted_vals, p):
@@ -22,6 +29,8 @@ class RouteStats(Resource):
     @token_required
     def get(self, current_user):
         """p50 / p95 / p99 latency per route for the last 24 hours"""
+        if not _is_owner(current_user):
+            return [], 200
         since = datetime.utcnow() - timedelta(hours=24)
         spans = OtelSpan.query.filter(
             OtelSpan.start_time >= since,
@@ -58,6 +67,8 @@ class RecentTraces(Resource):
     @token_required
     def get(self, current_user):
         """Most recent HTTP traces (default 50, max 200)"""
+        if not _is_owner(current_user):
+            return [], 200
         limit = min(int(request.args.get("limit", 50)), 200)
         traces = (
             OtelSpan.query
