@@ -10,18 +10,16 @@ const formatUrl = (url) => {
   }
 };
 
-const StatusBadge = ({ isDown, isPending, responseTime }) => {
-  const rt = parseFloat(responseTime);
-  if (isPending) {
-    return <span className="badge-pending"><span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--text-muted)", display: "inline-block" }} /> Pending</span>;
-  }
-  if (isDown) {
-    return <span className="badge-down"><span style={{ width: 6, height: 6, borderRadius: "50%", background: "#ef4444", display: "inline-block" }} /> Down</span>;
-  }
-  if (!isNaN(rt) && rt > 500) {
-    return <span className="badge-slow"><span style={{ width: 6, height: 6, borderRadius: "50%", background: "#f59e0b", display: "inline-block" }} /> Slow</span>;
-  }
-  return <span className="badge-online"><span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22c55e", display: "inline-block", animation: "pulse-dot 2s ease-in-out infinite" }} /> Online</span>;
+const statusStyles = {
+  Down: { className: "badge-down", color: "#ef4444" },
+  Slow: { className: "badge-slow", color: "#f59e0b" },
+  Online: { className: "badge-online", color: "#22c55e" },
+};
+const neutralStatus = { className: "badge-pending", color: "var(--text-muted)" };
+
+const StatusBadge = ({ status }) => {
+  const { className, color } = statusStyles[status] ?? neutralStatus;
+  return <span className={className}><span style={{ width: 6, height: 6, borderRadius: "50%", background: color, display: "inline-block", animation: status === "Online" ? "pulse-dot 2s ease-in-out infinite" : undefined }} /> {status}</span>;
 };
 
 const ResponseCell = ({ value }) => {
@@ -110,8 +108,8 @@ export default function WebsitesTable({ websites, removeWebsite }) {
                           width: 8,
                           height: 8,
                           borderRadius: "50%",
-                          background: site.isPending ? "var(--text-muted)" : site.isDown ? "#ef4444" : "#22c55e",
-                          boxShadow: site.isPending ? "none" : site.isDown ? "0 0 6px #ef4444" : "0 0 6px #22c55e",
+                          background: (statusStyles[site.status] ?? neutralStatus).color,
+                          boxShadow: statusStyles[site.status] ? `0 0 6px ${statusStyles[site.status].color}` : "none",
                         }}
                       />
                     </div>
@@ -127,7 +125,7 @@ export default function WebsitesTable({ websites, removeWebsite }) {
                 </td>
 
                 {/* Status */}
-                <td><StatusBadge isDown={site.isDown} isPending={site.isPending} responseTime={site.response_time} /></td>
+                <td><StatusBadge status={site.status} /></td>
 
                 {/* Uptime */}
                 <td><UptimeCell value={site.uptime} /></td>
@@ -176,15 +174,14 @@ export default function WebsitesTable({ websites, removeWebsite }) {
                           rows: [
                             ["Check every", site.frequency ? `${site.frequency}s` : "60s"],
                             ["Added", new Date().toLocaleDateString()],
-                            ["Last check", new Date().toLocaleTimeString()],
                           ],
                         },
                         {
                           label: "PERFORMANCE",
                           rows: [
                             ["Uptime", site.uptime || "—"],
-                            ["Avg response", site.response_time !== "N/A" ? `${parseFloat(site.response_time || 0).toFixed(0)}ms` : "—"],
-                            ["Status", site.isPending ? "Pending" : site.isDown ? "Down" : "Up"],
+                            ["Avg response", site.numericResponseTime > 0 ? `${site.numericResponseTime.toFixed(0)}ms` : "—"],
+                            ["Status", site.status],
                           ],
                         },
                         {
