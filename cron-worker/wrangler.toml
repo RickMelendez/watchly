@@ -8,7 +8,7 @@ compatibility_date = "2025-06-01"
 crons = ["* * * * *"]
 
 [vars]
-# Your Render URL, for example https://watchly-api.onrender.com
-BACKEND_URL = "https://watchly-api.onrender.com"
+# Your Render URL, for example https://watchly-api-16s6.onrender.com
+BACKEND_URL = "https://watchly-api-16s6.onrender.com"
 
 # CRON_SECRET is a secret, not a var: set it with `npx wrangler secret put CRON_SECRET`.

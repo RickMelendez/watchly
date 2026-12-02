@@ -6,7 +6,7 @@ const isLocalEnvironment =
 
 const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL ||
-  (isLocalEnvironment ? "http://127.0.0.1:5000" : "https://watchly-api.onrender.com");
+  (isLocalEnvironment ? "http://127.0.0.1:5000" : "https://watchly-api-16s6.onrender.com");
 
 const api = axios.create({
   baseURL: API_BASE_URL,
