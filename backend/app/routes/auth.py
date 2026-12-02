@@ -168,10 +168,6 @@ class LoginUser(Resource):
             logger.warning(f"DEBUG: No user found with email {email}")
             return {"error": "Invalid email or password"}, 401
 
-        # Debugging: Print password hash and entered password
-        logger.debug(f"DEBUG: Password hash from DB: {user.password_hash}")
-        logger.debug(f"DEBUG: Entered password: {password}")
-
         if not user.check_password(password):
             logger.warning(f"DEBUG: Password mismatch for {email}")
             return {"error": "Invalid email or password"}, 401
