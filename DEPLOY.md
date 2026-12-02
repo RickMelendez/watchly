@@ -4,7 +4,7 @@
 |---|---|---|
 | Frontend | Cloudflare Pages | `frontend/wrangler.toml` |
 | Backend (Flask) | Render, free web service | `render.yaml`, `backend/Dockerfile` |
-| Database | Supabase Postgres, free plan | none (tables are created on startup) |
+| Database | Aiven for PostgreSQL, free plan | none (tables are created on startup) |
 | Check clock | Cloudflare Worker cron | `cron-worker/` |
 | Alert email | Resend, free plan | `backend/app/utils/email_utils.py` |
 
@@ -13,12 +13,15 @@ Free hosts put an idle server to sleep, so the backend does not keep its own clo
 30 seconds apart. That traffic also keeps the Render instance awake, which uses about 744 of the 750
 free instance hours a month, so this workspace can hold only this one free service.
 
-## 1. Database (Supabase)
+## 1. Database (Aiven)
 
-1. Create a project.
-2. Open **Connect** and copy the **Transaction pooler** connection string (port 6543). The direct
-   connection is IPv6 only and Render cannot reach it.
-3. Add `?sslmode=require` to the end. This is your `DATABASE_URL`.
+1. Create a free **Aiven for PostgreSQL** service in a US East region (Render runs in Virginia).
+2. Copy the **Service URI** from the service overview. It already ends in `?sslmode=require`.
+   This is your `DATABASE_URL`.
+
+The free plan has 1 GB of storage and 20 connections. The backend opens one connection per active
+request (no pool), so two Gunicorn workers stay far below the limit. Aiven powers off a free service
+only after a period of inactivity, and the cron writes every minute, so it stays on.
 
 ## 2. Email (Resend)
 

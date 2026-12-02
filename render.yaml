@@ -5,14 +5,14 @@ services:
     name: watchly-api
     runtime: docker
     plan: free
-    region: virginia             # next to the Supabase project in us-east-1
+    region: virginia             # keep the Aiven service in a US East region
     branch: feat/development
     dockerContext: .
     dockerfilePath: ./backend/Dockerfile
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:
-      - key: DATABASE_URL          # Supabase pooler URL (port 6543) ending in ?sslmode=require
+      - key: DATABASE_URL          # Aiven PostgreSQL service URI (ends in ?sslmode=require)
         sync: false
       - key: JWT_SECRET_KEY
         generateValue: true
