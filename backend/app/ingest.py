@@ -23,6 +23,7 @@ from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
 )
 from sqlalchemy.exc import IntegrityError
 
+from app.agent_alerts import process_agent_runs
 from app.utils.logger import logger
 
 MAX_BODY_BYTES = 2 * 1024 * 1024
@@ -58,7 +59,8 @@ def register_ingest_routes(app):
 
         records, rejected = _to_records(resource_spans, project)
         stored = _store(project, records)
-        logger.info("Ingest project %s: %d stored, %d rejected", project.id, stored, rejected)
+        process_agent_runs(project, stored)
+        logger.info("Ingest project %s: %d stored, %d rejected", project.id, len(stored), rejected)
         return _otlp_response(is_protobuf, rejected)
 
 
@@ -183,7 +185,11 @@ def _to_record(span, resource, project, now):
 
 
 def _store(project, records):
-    """Inserts new spans; spans an exporter re-sends after a timeout are skipped, not duplicated."""
+    """Inserts new spans and returns the records it stored.
+
+    Spans an exporter re-sends after a timeout are skipped, not duplicated, and are not returned, so
+    a re-sent failed run does not count as a second failure.
+    """
     from app import db
     from app.models import Span
     if records:
@@ -197,7 +203,7 @@ def _store(project, records):
     db.session.add_all(Span(**r) for r in records)
     try:
         db.session.commit()
-        return len(records)
+        return records
     except IntegrityError:
         # A concurrent request stored some of the same spans; keep the rest one by one.
         db.session.rollback()
@@ -207,12 +213,12 @@ def _store(project, records):
 def _store_one_by_one(project, records):
     from app import db
     from app.models import Span
-    stored = 0
+    stored = []
     for record in records:
         db.session.add(Span(**record))
         try:
             db.session.commit()
-            stored += 1
+            stored.append(record)
         except IntegrityError:
             db.session.rollback()
     project.last_received_at = datetime.utcnow()

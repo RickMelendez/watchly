@@ -1,6 +1,7 @@
 from flask_restx import Namespace, Resource
 from app.routes.auth import token_required
-from app.models import Website, Metric, Alert
+from app.models import Website, Metric, Alert, Project
+from app.routes.projects import _incident_json, _open_incidents
 from datetime import datetime, timedelta
 
 dashboard_ns = Namespace('dashboard', description="Dashboard Summary Endpoints")
@@ -13,6 +14,7 @@ class DashboardSummary(Resource):
         """Get aggregated dashboard metrics for the authenticated user"""
         websites = Website.query.filter_by(user_id=current_user.id).all()
         website_ids = [w.id for w in websites]
+        agent_incidents = _agent_incidents(current_user)
 
         if not website_ids:
             return {
@@ -23,6 +25,7 @@ class DashboardSummary(Resource):
                 "response_trend": [],
                 "recent_alerts": [],
                 "website_statuses": [],
+                "agent_incidents": agent_incidents,
             }, 200
 
         # Count unresolved alerts
@@ -100,4 +103,12 @@ class DashboardSummary(Resource):
             "response_trend": response_trend,
             "recent_alerts": recent_alerts,
             "website_statuses": website_statuses,
+            "agent_incidents": agent_incidents,
         }, 200
+
+
+def _agent_incidents(user):
+    """Open incidents from failed agent runs, with the project name the Overview shows next to them."""
+    projects = {p.id: p.name for p in Project.query.filter_by(user_id=user.id)}
+    return [{**_incident_json(i), "project_name": projects[i.project_id]}
+            for i in _open_incidents(list(projects))]

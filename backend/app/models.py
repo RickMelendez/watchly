@@ -199,6 +199,28 @@ class Span(db.Model):
     received_at    = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class AgentIncident(db.Model):
+    """Failed agent runs, one open incident per project and agent until a later run succeeds.
+
+    Holds the same metadata as the spans it came from; no prompt or answer ever reaches it.
+    """
+    __tablename__ = 'agent_incident'
+    __table_args__ = (
+        db.Index('ix_agent_incident_open', 'project_id', 'agent', 'status'),
+    )
+
+    id              = db.Column(db.Integer, primary_key=True)
+    project_id      = db.Column(db.Integer, db.ForeignKey('project.id', ondelete="CASCADE"), nullable=False)
+    agent           = db.Column(db.String(200), nullable=False)
+    status          = db.Column(db.String(10), nullable=False, default="open")  # open | resolved
+    error_type      = db.Column(db.String(100), nullable=True)
+    failures        = db.Column(db.Integer, nullable=False, default=1)
+    last_trace_id   = db.Column(db.String(32), nullable=False)
+    opened_at       = db.Column(db.DateTime, nullable=False)
+    last_failure_at = db.Column(db.DateTime, nullable=False)
+    resolved_at     = db.Column(db.DateTime, nullable=True)
+
+
 class CronLease(db.Model):
     """One row per scheduled job. A process owns the job while locked_until is in the future."""
     __tablename__ = 'cron_lease'

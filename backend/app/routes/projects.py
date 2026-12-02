@@ -14,7 +14,7 @@ from flask_restx import Namespace, Resource
 
 from app import db
 from app.ingest import hash_key
-from app.models import Project, Span
+from app.models import AgentIncident, Project, Span
 from app.routes.auth import token_required
 
 projects_ns = Namespace('projects', description="Customer apps that send OpenTelemetry data")
@@ -85,11 +85,12 @@ class ProjectList(Resource):
 class ProjectItem(Resource):
     @token_required
     def delete(self, current_user, project_id):
-        """Delete a project and all of its spans"""
+        """Delete a project with all of its spans and agent incidents"""
         project = _owned_project(current_user, project_id)
         if not project:
             return {"error": "Project not found"}, 404
         Span.query.filter_by(project_id=project.id).delete()
+        AgentIncident.query.filter_by(project_id=project.id).delete()
         db.session.delete(project)
         db.session.commit()
         return {"message": "Project deleted"}, 200
@@ -198,6 +199,123 @@ class AgentRuns(Resource):
                                       Span.trace_id.in_({r.trace_id for r in roots})):
             children[span.trace_id].append(span)
         return [_run_json(root, children[root.trace_id]) for root in roots], 200
+
+
+@projects_ns.route('/<int:project_id>/runs/summary')
+class AgentRunSummary(Resource):
+    @token_required
+    def get(self, current_user, project_id):
+        """Every agent run in the window, aggregated: runs and failures over time, duration, tokens per model,
+        plus the open incidents. Unlike /runs this is not capped at the latest 100 runs."""
+        project = _owned_project(current_user, project_id)
+        if not project:
+            return {"error": "Project not found"}, 404
+        minutes = request.args.get("minutes", 1440, type=int)
+        if minutes not in WINDOWS:
+            return {"error": "minutes must be one of %s" % sorted(WINDOWS)}, 400
+        bucket_seconds = WINDOWS[minutes]
+        now = datetime.utcnow()
+        start = _floor(now - timedelta(minutes=minutes), bucket_seconds)
+
+        runs = _apply_filters(Span.query.filter(
+            Span.project_id == project.id, Span.operation == "invoke_agent",
+            Span.parent_span_id.is_(None), Span.start_time >= start,
+        )).with_entities(Span.start_time, Span.duration_ms, Span.status).all()
+        calls = _apply_filters(Span.query.filter(
+            Span.project_id == project.id, Span.category == "llm", Span.start_time >= start,
+        )).with_entities(Span.model, Span.status, Span.input_tokens, Span.output_tokens).all()
+
+        buckets = defaultdict(list)
+        for run in runs:
+            buckets[_floor(run.start_time, bucket_seconds)].append(run)
+        series = []
+        cursor = start
+        while cursor <= now:
+            in_bucket = buckets.get(cursor, [])
+            series.append({"time": cursor.isoformat() + "Z", "runs": len(in_bucket),
+                           "failed": sum(1 for r in in_bucket if r.status == "error")})
+            cursor += timedelta(seconds=bucket_seconds)
+
+        durations = sorted(r.duration_ms for r in runs)
+        failed = sum(1 for r in runs if r.status == "error")
+        return {
+            "window_minutes": minutes,
+            "bucket_seconds": bucket_seconds,
+            "totals": {
+                "runs": len(runs),
+                "failed": failed,
+                "failure_rate": round(failed / len(runs) * 100, 1) if runs else None,
+                "p50_ms": _percentile(durations, 50),
+                "p95_ms": _percentile(durations, 95),
+                "model_calls": len(calls),
+                **_token_totals(calls),
+            },
+            "models": _models(calls),
+            "series": series,
+            "incidents": [_incident_json(i) for i in _open_incidents([project.id])],
+        }, 200
+
+
+@projects_ns.route('/<int:project_id>/incidents/<int:incident_id>/resolve')
+class ResolveAgentIncident(Resource):
+    @token_required
+    def post(self, current_user, project_id, incident_id):
+        """Close an agent incident by hand, for a failure that was fixed without a new run"""
+        project = _owned_project(current_user, project_id)
+        if not project:
+            return {"error": "Project not found"}, 404
+        incident = AgentIncident.query.filter_by(id=incident_id, project_id=project.id).first()
+        if not incident:
+            return {"error": "Incident not found"}, 404
+        if incident.status == "open":
+            incident.status = "resolved"
+            incident.resolved_at = datetime.utcnow()
+            db.session.commit()
+        return _incident_json(incident), 200
+
+
+def _open_incidents(project_ids):
+    if not project_ids:
+        return []
+    return (AgentIncident.query
+            .filter(AgentIncident.project_id.in_(project_ids), AgentIncident.status == "open")
+            .order_by(AgentIncident.last_failure_at.desc()).all())
+
+
+def _incident_json(incident):
+    return {
+        "id": incident.id,
+        "project_id": incident.project_id,
+        "agent": incident.agent,
+        "status": incident.status,
+        "error_type": incident.error_type,
+        "failures": incident.failures,
+        "last_trace_id": incident.last_trace_id,
+        "opened_at": incident.opened_at.isoformat() + "Z",
+        "last_failure_at": incident.last_failure_at.isoformat() + "Z",
+        "resolved_at": incident.resolved_at.isoformat() + "Z" if incident.resolved_at else None,
+    }
+
+
+def _token_totals(calls):
+    """None means no model call reported tokens, which is different from zero tokens."""
+    def total(field):
+        values = [getattr(c, field) for c in calls if getattr(c, field) is not None]
+        return sum(values) if values else None
+    return {"input_tokens": total("input_tokens"), "output_tokens": total("output_tokens")}
+
+
+def _models(calls):
+    grouped = defaultdict(list)
+    for call in calls:
+        grouped[call.model or "unknown"].append(call)
+    rows = [{
+        "model": model,
+        "calls": len(group),
+        "failed": sum(1 for c in group if c.status == "error"),
+        **_token_totals(group),
+    } for model, group in grouped.items()]
+    return sorted(rows, key=lambda row: row["calls"], reverse=True)
 
 
 @projects_ns.route('/<int:project_id>/traces/<string:trace_id>')

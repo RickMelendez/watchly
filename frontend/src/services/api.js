@@ -133,6 +133,8 @@ export const getProjectFilters = (id) => api.get(`/projects/${id}/filters`);
 export const getProjectTraffic = (id, params) => api.get(`/projects/${id}/traffic`, { params });
 export const getAgentRuns = (id, params) => api.get(`/projects/${id}/runs`, { params });
 export const getTrace = (id, traceId) => api.get(`/projects/${id}/traces/${traceId}`);
+export const getAgentRunSummary = (id, params) => api.get(`/projects/${id}/runs/summary`, { params });
+export const resolveAgentIncident = (id, incidentId) => api.post(`/projects/${id}/incidents/${incidentId}/resolve`);
 
 // Fetch Website Metrics (Uptime & Response Time)
 export const fetchWebsiteMetrics = async (websiteId) => {

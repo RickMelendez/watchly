@@ -82,7 +82,9 @@ export default function DashboardHome() {
         response_trend: trend = [],
         recent_alerts: alerts = [],
         website_statuses: sites = [],
+        agent_incidents: agentIncidents = [],
     } = summary;
+    const openIncidents = openAlerts + agentIncidents.length;
     const down = sites.filter((s) => s.status === "down");
     const upCount = total - down.length;
     const hasMonitors = total > 0;
@@ -101,9 +103,9 @@ export default function DashboardHome() {
                      hint={hasMonitors ? `Latest check across ${total} monitor${total === 1 ? "" : "s"}` : "No checks yet"} />
                 <Kpi label="Average response" value={hasMonitors ? formatMs(avgResponse) : "—"}
                      hint={hasMonitors ? "Latest check, all monitors" : "No checks yet"} />
-                <Kpi label="Open incidents" value={openAlerts}
-                     hint={alerts.length ? `Latest at ${toLocalTime(alerts[0].timestamp)}` : "None open"}
-                     tone={openAlerts ? "down" : null} />
+                <Kpi label="Open incidents" value={openIncidents}
+                     hint={incidentHint(alerts, agentIncidents)}
+                     tone={openIncidents ? "down" : null} />
             </section>
 
             <section className="ov-row">
@@ -145,7 +147,25 @@ export default function DashboardHome() {
                                 </li>
                             ))}
                         </ul>
+                        {agentIncidents.length > 0 && (
+                            <p>Also {agentIncidents.length} agent{agentIncidents.length === 1 ? "" : "s"} failing.</p>
+                        )}
                         <button className="ov-incident__btn" onClick={() => navigate("/dashboard/incidents")}>Open incident</button>
+                    </div>
+                ) : agentIncidents.length ? (
+                    <div className="ov-card ov-incident">
+                        <span className="ov-pill ov-pill--down">Failing</span>
+                        <h2>{agentIncidents[0].agent}</h2>
+                        <p>{agentIncidents[0].project_name}: {agentIncidents[0].error_type || "run failed"} since {toLocalTime(agentIncidents[0].opened_at)}</p>
+                        <ul>
+                            {agentIncidents.slice(0, MAX_INCIDENT_ROWS).map((i) => (
+                                <li key={i.id}>
+                                    <span>{toLocalTime(i.last_failure_at)}</span>
+                                    {i.agent}: {i.failures} failed run{i.failures === 1 ? "" : "s"}
+                                </li>
+                            ))}
+                        </ul>
+                        <button className="ov-incident__btn" onClick={() => navigate("/dashboard/agent-runs")}>Open agent runs</button>
                     </div>
                 ) : (
                     <div className="ov-card ov-calm">
@@ -187,6 +207,12 @@ export default function DashboardHome() {
             </section>
         </DashboardLayout>
     );
+}
+
+function incidentHint(alerts, agentIncidents) {
+    if (alerts.length) return `Latest at ${toLocalTime(alerts[0].timestamp)}`;
+    if (agentIncidents.length) return `Agent failing since ${toLocalTime(agentIncidents[0].opened_at)}`;
+    return "None open";
 }
 
 function Kpi({ label, value, hint, tone }) {
