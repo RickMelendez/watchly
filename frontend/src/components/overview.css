@@ -180,6 +180,7 @@
 .ov-pill--up { color: var(--color-online); background: rgba(31, 157, 85, 0.1); }
 .ov-pill--down { color: var(--color-down); background: rgba(214, 69, 69, 0.1); }
 .ov-pill--slow { color: var(--color-slow); background: rgba(224, 138, 0, 0.12); }
+.ov-pill--pending { color: var(--color-unknown); background: var(--bg-elevated); }
 
 .ov-table { overflow: hidden; }
 
@@ -218,4 +219,52 @@
 @media (max-width: 1100px) {
   .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Last 24 hours: one bar per half hour, as in the Figma table. */
+.ov-history {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+  min-width: 200px;
+}
+
+.ov-history__bar {
+  flex: 1;
+  min-width: 2px;
+  background: var(--bg-elevated);
+  border-radius: 1px;
+}
+
+.ov-history__bar--up { background: var(--color-online); }
+
+.ov-history__bar--slow { background: var(--color-slow); }
+
+.ov-history__bar--down { background: var(--color-down); }
+
+.ov-table__more {
+  display: block;
+  padding: 14px 20px 18px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Figma pills lead with a dot in the status colour. */
+.ov-pill { gap: 6px; font-size: 13px; font-weight: 500; }
+
+.ov-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }

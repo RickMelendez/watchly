@@ -9,8 +9,10 @@ import "./overview.css";
 const REFRESH_MS = 30000;
 const INK = "#0E1430";
 const MAX_INCIDENT_ROWS = 3;
+const MAX_TABLE_ROWS = 6;
+const HISTORY_LABEL = { up: "Up", slow: "Slow", down: "Down" };
 
-const STATUS_LABEL = { up: "Up", down: "Down", slow: "Slow" };
+const STATUS_LABEL = { up: "Up", down: "Down", slow: "Slow", pending: "Pending" };
 
 function today() {
     return new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
@@ -30,18 +32,14 @@ export default function DashboardHome() {
     const navigate = useNavigate();
     const [summary, setSummary] = useState(null);
     const [loadError, setLoadError] = useState(false);
-    const [refreshing, setRefreshing] = useState(false);
 
     const load = useCallback(async () => {
-        setRefreshing(true);
         try {
             const res = await getDashboardSummary();
             setSummary(res.data);
             setLoadError(false);
         } catch {
             setLoadError(true);
-        } finally {
-            setRefreshing(false);
         }
     }, []);
 
@@ -54,8 +52,6 @@ export default function DashboardHome() {
     const layoutProps = {
         pageTitle: "Overview",
         subtitle: `${today()} · refreshes every 30 s`,
-        onRefresh: load,
-        refreshing,
         alertCount: summary?.active_alerts || 0,
     };
 
@@ -86,7 +82,8 @@ export default function DashboardHome() {
     } = summary;
     const openIncidents = openAlerts + agentIncidents.length;
     const down = sites.filter((s) => s.status === "down");
-    const upCount = total - down.length;
+    const slow = sites.filter((s) => s.status === "slow");
+    const upCount = sites.filter((s) => s.status === "up" || s.status === "slow").length;
     const hasMonitors = total > 0;
 
     return (
@@ -97,7 +94,7 @@ export default function DashboardHome() {
 
             <section className="ov-kpis">
                 <Kpi label="Monitors up" value={hasMonitors ? `${upCount} of ${total}` : "0"}
-                     hint={!hasMonitors ? "Add your first monitor" : down.length ? `${down.length} down: ${down[0].name}` : "All responding"}
+                     hint={monitorsHint(hasMonitors, down, slow)}
                      tone={down.length ? "down" : null} />
                 <Kpi label="Uptime" value={hasMonitors ? `${uptime}%` : "—"}
                      hint={hasMonitors ? `Latest check across ${total} monitor${total === 1 ? "" : "s"}` : "No checks yet"} />
@@ -137,13 +134,13 @@ export default function DashboardHome() {
                 {alerts.length ? (
                     <div className="ov-card ov-incident">
                         <span className="ov-pill ov-pill--down">Down</span>
-                        <h2>{alerts[0].website_name}</h2>
+                        <h2>{toHost(alerts[0].website_name)}</h2>
                         <p>{alerts[0].alert_type} since {toLocalTime(alerts[0].timestamp)}</p>
                         <ul>
                             {alerts.slice(0, MAX_INCIDENT_ROWS).map((a) => (
                                 <li key={a.id}>
                                     <span>{toLocalTime(a.timestamp)}</span>
-                                    {a.website_name}: {a.alert_type}
+                                    {toHost(a.website_name)}: {a.alert_type}
                                 </li>
                             ))}
                         </ul>
@@ -186,27 +183,72 @@ export default function DashboardHome() {
             <section className="ov-card ov-table">
                 <table>
                     <thead>
-                        <tr><th>Status</th><th>Monitor</th><th>Uptime</th><th>Response</th></tr>
+                        <tr>
+                            <th>Status</th><th>Monitor</th><th>Uptime, 24 h</th><th>Response</th>
+                            <th>Last 24 hours</th><th>Last check</th>
+                        </tr>
                     </thead>
                     <tbody>
                         {sites.length === 0 ? (
-                            <tr><td colSpan={4} className="ov-empty">No monitors yet.</td></tr>
-                        ) : sites.map((site) => (
+                            <tr><td colSpan={6} className="ov-empty">No monitors yet.</td></tr>
+                        ) : sites.slice(0, MAX_TABLE_ROWS).map((site) => (
                             <tr key={site.id}>
                                 <td><span className={`ov-pill ov-pill--${site.status}`}>{STATUS_LABEL[site.status] || site.status}</span></td>
-                                <td>
-                                    <div className="ov-site">{site.name}</div>
-                                    <div className="ov-url">{site.url.replace(/^https?:\/\//, "")}</div>
-                                </td>
-                                <td className="ov-num">{site.uptime_pct}%</td>
+                                <td className="ov-site" title={site.url}>{toHost(site.url)}</td>
+                                <td className="ov-num">{site.last_check ? `${site.uptime_pct}%` : "—"}</td>
                                 <td className="ov-num">{site.response_time ? formatMs(site.response_time) : "—"}</td>
+                                <td><History states={site.history || []} /></td>
+                                <td className="ov-num">{site.last_check ? timeAgo(site.last_check) : "Never"}</td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
+                {sites.length > MAX_TABLE_ROWS && (
+                    <button className="ov-table__more" onClick={() => navigate("/dashboard/websites")}>
+                        Show all {sites.length} monitors
+                    </button>
+                )}
             </section>
         </DashboardLayout>
     );
+}
+
+// The address without its scheme or trailing slash: the host, plus the path when there is one.
+function toHost(url) {
+    try {
+        const { host, pathname, search } = new URL(url);
+        return `${host}${pathname === "/" ? "" : pathname}${search}`;
+    } catch {
+        return url;
+    }
+}
+
+function timeAgo(iso) {
+    const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    if (seconds < 60) return `${seconds} s ago`;
+    if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
+    if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
+    return `${Math.round(seconds / 86400)} d ago`;
+}
+
+// One bar per half hour, oldest first; gray where nothing ran.
+function History({ states }) {
+    return (
+        <div className="ov-history" role="img"
+             aria-label={`Last 24 hours: ${states.filter((s) => s === "down").length} half hours with a failed check`}>
+            {states.map((state, i) => (
+                <i key={i} className={`ov-history__bar${state ? ` ov-history__bar--${state}` : ""}`}
+                   title={state ? HISTORY_LABEL[state] : "No checks"} />
+            ))}
+        </div>
+    );
+}
+
+function monitorsHint(hasMonitors, down, slow) {
+    if (!hasMonitors) return "Add your first monitor";
+    if (down.length) return `${down.length} down: ${toHost(down[0].url)}`;
+    if (slow.length) return `${slow.length} ${slow.length === 1 ? "is" : "are"} slow: ${toHost(slow[0].url)}`;
+    return "All responding";
 }
 
 function incidentHint(alerts, agentIncidents) {

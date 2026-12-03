@@ -37,11 +37,9 @@ export default function TrafficPage() {
   const [filters, setFilters] = useState({ services: [], environments: [] });
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     if (!project) return;
-    setRefreshing(true);
     try {
       const params = { minutes, synthetic, ...(service && { service }), ...(environment && { environment }) };
       const [traffic, options] = await Promise.all([
@@ -54,8 +52,6 @@ export default function TrafficPage() {
     } catch (err) {
       // Without this the page kept the project picker and silently drew no panels.
       setLoadError(err.response?.data?.error || err.message || "Could not load traffic");
-    } finally {
-      setRefreshing(false);
     }
   }, [project, minutes, service, environment, synthetic]);
 
@@ -70,7 +66,7 @@ export default function TrafficPage() {
   const series = (data?.series || []).map((b) => ({ ...b, ok: b.requests - b.errors, label: fmtTime(b.t, minutes) }));
 
   return (
-    <DashboardLayout pageTitle="Traffic" onRefresh={load} refreshing={refreshing}>
+    <DashboardLayout pageTitle="Traffic">
       <ProjectPicker onChange={setProject} />
 
       {project && (

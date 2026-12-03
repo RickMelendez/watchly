@@ -6,6 +6,13 @@ from datetime import datetime, timedelta
 
 dashboard_ns = Namespace('dashboard', description="Dashboard Summary Endpoints")
 
+HISTORY_HOURS = 24
+HISTORY_BUCKETS = 48
+BUCKET_SECONDS = HISTORY_HOURS * 3600 // HISTORY_BUCKETS
+# Same thresholds as the Websites page: under half up is down, over 500 ms is slow.
+DOWN_BELOW_UPTIME = 0.5
+SLOW_ABOVE_MS = 500
+
 
 @dashboard_ns.route('/summary')
 class DashboardSummary(Resource):
@@ -82,17 +89,25 @@ class DashboardSummary(Resource):
             "timestamp": a.timestamp.isoformat(),
         } for a in recent_alerts_rows]
 
-        # Per-website current status
+        # Per-website current status, with the last 24 hours drawn from the checks already loaded for the trend
+        checks_by_site = {}
+        for m in trend_metrics:
+            checks_by_site.setdefault(m.website_id, []).append(m)
+
         website_statuses = []
         for w in websites:
             m = Metric.query.filter_by(website_id=w.id).order_by(Metric.timestamp.desc()).first()
+            recent = checks_by_site.get(w.id, [])
+            uptime_source = [c.uptime for c in recent] or ([m.uptime] if m else [])
             website_statuses.append({
                 "id": w.id,
                 "name": w.name,
                 "url": w.url,
-                "status": "up" if (m and m.uptime >= 0.5) else "down",
+                "status": _status(m.uptime, m.response_time) if m else "pending",
                 "response_time": round(m.response_time, 1) if m else 0,
-                "uptime_pct": round(m.uptime * 100, 2) if m else 0,
+                "uptime_pct": round(sum(uptime_source) / len(uptime_source) * 100, 2) if uptime_source else 0,
+                "last_check": m.timestamp.isoformat() + "Z" if m else None,
+                "history": _history(recent, since),
             })
 
         return {
@@ -105,6 +120,24 @@ class DashboardSummary(Resource):
             "website_statuses": website_statuses,
             "agent_incidents": agent_incidents,
         }, 200
+
+
+def _status(uptime, response_time):
+    if uptime < DOWN_BELOW_UPTIME:
+        return "down"
+    return "slow" if response_time > SLOW_ABOVE_MS else "up"
+
+
+def _history(checks, since):
+    """One state per half hour, oldest first: the worst check in it, or None when nothing ran."""
+    worst = {}
+    rank = {"up": 0, "slow": 1, "down": 2}
+    for c in checks:
+        index = min(int((c.timestamp - since).total_seconds() // BUCKET_SECONDS), HISTORY_BUCKETS - 1)
+        state = _status(c.uptime, c.response_time)
+        if index >= 0 and rank[state] >= rank[worst.get(index, "up")]:
+            worst[index] = state
+    return [worst.get(i) for i in range(HISTORY_BUCKETS)]
 
 
 def _agent_incidents(user):

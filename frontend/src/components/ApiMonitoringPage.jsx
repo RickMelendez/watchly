@@ -92,7 +92,7 @@ export default function ApiMonitoringPage() {
     const maxCount = latency_distribution.length > 0 ? Math.max(...latency_distribution.map(b => b.count), 1) : 1;
 
     return (
-        <DashboardLayout pageTitle="API Monitoring" onRefresh={load}>
+        <DashboardLayout pageTitle="API Monitoring">
             <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", margin: "0 0 1.5rem 0" }}>
                 Track endpoint performance, latency percentiles, and error rates
             </p>

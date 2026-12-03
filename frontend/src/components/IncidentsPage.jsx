@@ -77,7 +77,7 @@ export default function IncidentsPage() {
     ];
 
     return (
-        <DashboardLayout pageTitle="Incidents" alertCount={activeCount} onRefresh={fetchAlerts}>
+        <DashboardLayout pageTitle="Incidents" alertCount={activeCount}>
             <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", margin: "0 0 1.5rem 0" }}>
                 Active and historical service incidents across all monitored websites.
             </p>

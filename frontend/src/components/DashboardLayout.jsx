@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { LogOut, Plus, RefreshCw, Search } from "lucide-react";
+import { LogOut, RefreshCw } from "lucide-react";
 
 import WatchlyMark from "./site/WatchlyMark";
 import { getProfile } from "../services/api";
@@ -72,7 +72,7 @@ export default function DashboardLayout({
         <div className="dashboard-layout">
             <aside className="dashboard-sidebar">
                 <button className="dash-brand" onClick={() => navigate("/")} aria-label="Watchly home">
-                    <WatchlyMark size={26} />
+                    <WatchlyMark size={30} />
                     <span>Watchly</span>
                 </button>
 
@@ -115,7 +115,6 @@ export default function DashboardLayout({
 
                     <div className="dash-actions">
                         <form className="dash-search" role="search" onSubmit={handleSearch}>
-                            <Search size={14} aria-hidden="true" />
                             <input
                                 type="search"
                                 value={search}
@@ -130,7 +129,6 @@ export default function DashboardLayout({
                             </button>
                         )}
                         <button className="btn-accent dash-add" onClick={() => navigate(ADD_MONITOR_PATH)}>
-                            <Plus size={15} strokeWidth={2.4} />
                             Add monitor
                         </button>
                     </div>

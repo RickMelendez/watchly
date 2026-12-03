@@ -20,7 +20,6 @@ export default function WebsiteMonitorUI() {
   const [activeAlerts, setActiveAlerts] = useState(0);
   // notifications removed
   const [formError, setFormError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
 
   const latestRequest = useRef(0);
 
@@ -42,12 +41,10 @@ export default function WebsiteMonitorUI() {
   const fetchStatuses = useCallback(async () => {
     if (websites.length === 0) {
       setMetricsById({});
-      setRefreshing(false);
       return;
     }
 
     const request = ++latestRequest.current;
-    setRefreshing(true);
     const results = await Promise.all(websites.map(async ({ id }) => {
       try {
         return [id, await fetchWebsiteMetrics(id)];
@@ -74,7 +71,6 @@ export default function WebsiteMonitorUI() {
         response_time: responseTime > 0 ? responseTime.toFixed(2) : "N/A",
       }];
     })));
-    setRefreshing(false);
   }, [websites]);
 
   useEffect(() => {
@@ -152,8 +148,6 @@ export default function WebsiteMonitorUI() {
     <DashboardLayout
       pageTitle="Websites"
       alertCount={activeAlerts}
-      refreshing={refreshing}
-      onRefresh={fetchStatuses}
     >
       {/* ── Stats ──────────────────────────────────── */}
       <StatsGrid stats={stats} />

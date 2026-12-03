@@ -36,12 +36,10 @@ export default function AgentRunsPage() {
   const [summary, setSummary] = useState(null);
   const [runs, setRuns] = useState([]);
   const [openTrace, setOpenTrace] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
 
   const load = useCallback(async () => {
     if (!project) return;
-    setRefreshing(true);
     try {
       const params = { minutes, synthetic: "include" };
       const [summaryRes, runsRes] = await Promise.all([getAgentRunSummary(project.id, params), getAgentRuns(project.id, params)]);
@@ -51,8 +49,6 @@ export default function AgentRunsPage() {
     } catch (err) {
       // A failed load must not read as "No agent runs in this range".
       setLoadError(err.response?.data?.error || err.message || "Could not load agent runs");
-    } finally {
-      setRefreshing(false);
     }
   }, [project, minutes]);
 
@@ -84,8 +80,7 @@ export default function AgentRunsPage() {
 
   const incidents = summary?.incidents || [];
   return (
-    <DashboardLayout pageTitle="Agent runs" subtitle="Runs, model calls and failures of your AI agents"
-                     onRefresh={load} refreshing={refreshing}>
+    <DashboardLayout pageTitle="Agent runs" subtitle="Runs, model calls and failures of your AI agents">
       <ProjectPicker onChange={setProject} />
       {project && (
         <div className="ar-toolbar">
