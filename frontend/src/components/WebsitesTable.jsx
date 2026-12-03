@@ -34,7 +34,7 @@ export default function WebsitesTable({ websites, removeWebsite, isFiltered, isL
           <tr key={site.id}>
             <td><span className={`ov-pill ov-pill--${PILL[site.status] || "pending"}`}>{LABEL[site.status] || site.status}</span></td>
             <td className="ov-site" title={site.url}>{toHost(site.url)}</td>
-            <td className="ov-num">{site.uptime || "—"}</td>
+            <td className="ov-num">{Number.isFinite(site.numericUptime) ? `${(site.numericUptime * 100).toFixed(1)}%` : "—"}</td>
             <td className="ov-num">{site.numericResponseTime > 0 ? formatMs(site.numericResponseTime) : "—"}</td>
             <td className="ov-num">{formatFrequency(site.frequency)}</td>
             <td>

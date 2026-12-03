@@ -67,8 +67,6 @@ export default function WebsiteMonitorUI() {
         status,
         numericUptime: uptime,
         numericResponseTime: responseTime,
-        uptime: `${(uptime * 100).toFixed(1)}%`,
-        response_time: responseTime > 0 ? responseTime.toFixed(2) : "N/A",
       }];
     })));
   }, [websites]);
@@ -126,7 +124,7 @@ export default function WebsiteMonitorUI() {
     <DashboardLayout pageTitle="Websites" alertCount={activeAlerts}>
       <section className="ov-kpis">
         <Kpi label="Monitors" value={websites.length}
-             hint={downCount ? `${downCount} down right now` : websites.length ? "All responding" : "Add your first monitor"} />
+             hint={monitorsHint(websites.length, uptimes.length, downCount)} />
         <Kpi label="Uptime" value={uptimePct === null ? "—" : `${uptimePct.toFixed(1)}%`}
              tone={uptimePct !== null && uptimePct < 99 ? "down" : undefined} hint="Average of the last 10 checks" />
         <Kpi label="Average response" value={responseTimes.length ? `${Math.round(average(responseTimes))} ms` : "—"}
@@ -176,6 +174,12 @@ const FREQUENCIES = [
   [10, "10 seconds"], [30, "30 seconds"], [60, "minute"], [300, "5 minutes"],
   [600, "10 minutes"], [1800, "30 minutes"], [3600, "hour"],
 ];
+
+function monitorsHint(total, checked, down) {
+  if (!total) return "Add your first monitor";
+  if (!checked) return "Checking…";
+  return down ? `${down} down right now` : "All responding";
+}
 
 function Kpi({ label, value, hint, tone }) {
   return (
