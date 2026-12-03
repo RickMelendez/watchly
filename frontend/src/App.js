@@ -25,6 +25,7 @@ import IncidentsPage from "./components/IncidentsPage";
 import NotFound from "./components/Common/NotFound";
 import Docs from "./pages/Docs";
 import PricingPage from "./components/PricingPage";
+import BillingPage from "./components/BillingPage";
 import TrafficPage from "./components/telemetry/TrafficPage";
 import AgentRunsPage from "./components/telemetry/AgentRunsPage";
 import "./index.css";
@@ -117,6 +118,10 @@ function AppRoutes() {
       <Route
         path="/dashboard/agent-runs"
         element={user ? <AgentRunsPage /> : <Navigate to="/login" replace />}
+      />
+      <Route
+        path="/dashboard/billing"
+        element={user ? <BillingPage /> : <Navigate to="/login" replace />}
       />
       <Route
         path="/dashboard/settings"

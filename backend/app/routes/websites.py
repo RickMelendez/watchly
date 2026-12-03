@@ -15,6 +15,50 @@ def is_valid_monitor_url(url):
     parts = urlsplit(url)
     return parts.scheme in ("http", "https") and bool(parts.netloc)
 
+
+def create_website(current_user, data):
+    """Validates a new monitor against the input rules and the account's plan, then saves it."""
+    from app.models import Website
+    from app.plans import monitor_limit
+
+    data = data or {}
+    url = str(data.get("url", "")).strip()
+    name = str(data.get("name", "")).strip()
+    frequency = data.get("frequency", 5)
+
+    if not url or not name:
+        return {"error": "Missing required fields"}, 400
+    if len(url) > 200:
+        return {"error": "URL must be 200 characters or fewer"}, 400
+    if not is_valid_monitor_url(url):
+        return {"error": "URL must start with http:// or https:// and contain no spaces"}, 400
+    if len(name) > 100:
+        return {"error": "Name must be 100 characters or fewer"}, 400
+    if not isinstance(frequency, int) or not (1 <= frequency <= 1440):
+        return {"error": "Frequency must be between 1 and 1440 minutes"}, 400
+
+    limit = monitor_limit(current_user)
+    if limit is not None and Website.query.filter_by(user_id=current_user.id).count() >= limit:
+        return {
+            "error": "Your %s plan includes %d monitors. Upgrade to add more." % ((current_user.plan or "free").capitalize(), limit),
+            "code": "plan_limit",
+        }, 403
+
+    new_website = Website(user_id=current_user.id, url=url, name=name, frequency=frequency)
+    db.session.add(new_website)
+    db.session.commit()
+
+    return {
+        "message": "Website added successfully!",
+        "website": {
+            "id": new_website.id,
+            "user_id": new_website.user_id,
+            "url": new_website.url,
+            "name": new_website.name,
+            "frequency": new_website.frequency,
+        },
+    }, 201
+
 #Models
 website_model = websites_ns.model(
     "Website",
@@ -59,41 +103,7 @@ class AddWebsite(Resource):
     @token_required  # ✅ Keep this only on `post`, not `options`
     def post(self, current_user):
         """Add a new website for monitoring"""
-        from app.models import Website  # Avoid circular imports
-
-        data = request.get_json()
-        url = str(data.get("url", "")).strip()
-        name = str(data.get("name", "")).strip()
-        frequency = data.get("frequency", 5)
-
-        #Validate Required Fields
-        if not url or not name:
-            return {"error": "Missing required fields"}, 400
-        if len(url) > 200:
-            return {"error": "URL must be 200 characters or fewer"}, 400
-        if not is_valid_monitor_url(url):
-            return {"error": "URL must start with http:// or https:// and contain no spaces"}, 400
-        if len(name) > 100:
-            return {"error": "Name must be 100 characters or fewer"}, 400
-        if not isinstance(frequency, int) or not (1 <= frequency <= 1440):
-            return {"error": "Frequency must be between 1 and 1440 minutes"}, 400
-
-        # Create new Website object
-        new_website = Website(user_id=current_user.id, url=url, name=name, frequency=frequency)
-
-        db.session.add(new_website)
-        db.session.commit()
-
-        return {
-            "message": "Website added successfully!",
-            "website": {
-                "id": new_website.id,
-                "user_id": new_website.user_id,
-                "url": new_website.url,
-                "name": new_website.name,
-                "frequency": new_website.frequency,
-            },
-        }, 201
+        return create_website(current_user, request.get_json())
 
     #Allow OPTIONS method for CORS preflight requests (NO authentication required)
     def options(self):
@@ -134,32 +144,8 @@ class GetWebsites(Resource):
     @token_required
     def post(self, current_user):
         """Add a new website for the authenticated user"""
-        from app import db
-        from app.models import Website
-        from flask import request
-
-        data = request.get_json()
-
-        if not data or "name" not in data or "url" not in data or "frequency" not in data:
-            return {"error": "Missing required fields (name, url, frequency)"}, 400
-
-        # Create new website entry
-        new_website = Website(
-            user_id=current_user.id,  # Ensure website is linked to the logged-in user
-            name=data["name"],
-            url=data["url"],
-            frequency=data["frequency"]
-        )
-
-        db.session.add(new_website)
-        db.session.commit()
-
-        return {
-            "id": new_website.id,
-            "url": new_website.url,
-            "name": new_website.name,
-            "frequency": new_website.frequency,
-        }, 201
+        body, status = create_website(current_user, request.get_json())
+        return (body["website"] if status == 201 else body), status
 
 #Update Website
 @websites_ns.route("/update")

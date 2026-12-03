@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Plus } from "lucide-react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import DashboardLayout from "./DashboardLayout";
 import WebsitesTable from "./WebsitesTable";
@@ -20,6 +20,7 @@ export default function WebsiteMonitorUI() {
   const [loading, setLoading] = useState(false);
   const [activeAlerts, setActiveAlerts] = useState(0);
   const [formError, setFormError] = useState("");
+  const [isAtPlanLimit, setIsAtPlanLimit] = useState(false);
 
   const latestRequest = useRef(0);
 
@@ -108,6 +109,7 @@ export default function WebsiteMonitorUI() {
       setUrl("");
     } catch (err) {
       setFormError(err.response?.data?.error || "Failed to add website. Please try again.");
+      setIsAtPlanLimit(err.response?.data?.code === "plan_limit");
     } finally {
       setLoading(false);
     }
@@ -142,7 +144,7 @@ export default function WebsiteMonitorUI() {
             placeholder="https://example.com"
             aria-label="Address to monitor"
             value={url}
-            onChange={(e) => { setUrl(e.target.value); setFormError(""); }}
+            onChange={(e) => { setUrl(e.target.value); setFormError(""); setIsAtPlanLimit(false); }}
             required
           />
           <select className="input ws-add__frequency" aria-label="Check every"
@@ -154,7 +156,12 @@ export default function WebsiteMonitorUI() {
             {loading ? "Adding…" : "Add monitor"}
           </button>
         </form>
-        {formError && <p className="ws-add__error" role="alert">{formError}</p>}
+        {formError && (
+          <p className="ws-add__error" role="alert">
+            {formError}
+            {isAtPlanLimit && <> <Link to="/dashboard/billing">See your plan</Link></>}
+          </p>
+        )}
       </section>
 
       <section className="ov-card ov-table">

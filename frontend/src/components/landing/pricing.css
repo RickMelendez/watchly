@@ -41,6 +41,21 @@
   border-radius: 10px;
 }
 
+.pricing__free {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 24px 32px;
+  background: var(--auth-surface);
+  border-radius: 16px;
+}
+
+.pricing__free h2 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
+
+.pricing__free p { margin: 0; font-size: 15px; color: var(--auth-muted); }
+
 .pricing__plans {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -114,6 +129,7 @@
 
 @media (max-width: 600px) {
   .pricing__plans { grid-template-columns: 1fr; }
+  .pricing__free { flex-direction: column; align-items: flex-start; padding: 24px 20px; }
   .plan { padding: 24px 20px; }
   .pricing__note { margin-bottom: 96px; }
 }

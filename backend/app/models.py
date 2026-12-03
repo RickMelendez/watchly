@@ -30,6 +30,10 @@ class User(db.Model):
     name = db.Column(db.String(100), nullable = False)
     email = db.Column(db.String(200), nullable=False, unique=True)
     password_hash = db.Column(db.String(200), nullable=False) #store hash password
+    # Set only by Stripe webhooks (app/routes/billing.py); 'free' until a subscription is active.
+    plan = db.Column(db.String(20), nullable=False, default="free", server_default="free")
+    stripe_customer_id = db.Column(db.String(64), unique=True, index=True)
+    stripe_subscription_id = db.Column(db.String(64))
     websites = db.relationship('Website', backref='user', cascade="all, delete", passive_deletes=True, lazy=True)
     #set hashed password
     def set_password(self, password):

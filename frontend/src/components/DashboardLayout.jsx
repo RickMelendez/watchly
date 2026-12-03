@@ -21,6 +21,7 @@ const NAV = [
     { label: "Pipelines", path: "/dashboard/pipelines" },
     { label: "Security", path: "/dashboard/security" },
     { label: "Analytics", path: "/dashboard/analytics" },
+    { label: "Billing", path: "/dashboard/billing" },
 ];
 
 const INCIDENTS_PATH = "/dashboard/incidents";

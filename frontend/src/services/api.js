@@ -76,6 +76,11 @@ export const updateAlert = (alertId, status) => api.patch(`/alerts/${alertId}`, 
 // Dashboard
 export const getDashboardSummary = () => api.get("/dashboard/summary");
 
+// Billing
+export const getBillingPlan = () => api.get("/billing/plan");
+export const startCheckout = (priceId) => api.post("/billing/create-checkout-session", { price_id: priceId });
+export const openBillingPortal = () => api.post("/billing/portal");
+
 // Analytics
 export const getAnalyticsSummary = () => api.get("/analytics/summary");
 

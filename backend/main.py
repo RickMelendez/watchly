@@ -3,7 +3,7 @@ import socket
 import threading
 
 from flask_migrate import Migrate
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from app import create_app, db
 from app.monitor import start_monitoring
@@ -42,10 +42,30 @@ def create_tables():
     """
     if db.engine.dialect.name != "postgresql":
         db.create_all()
+        with db.engine.begin() as conn:
+            add_missing_columns(conn)
         return
     with db.engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": CREATE_TABLES_LOCK_KEY})
         db.metadata.create_all(conn)
+        add_missing_columns(conn)
+
+
+# create_all never alters a table that exists, so columns added to a model after launch are added here.
+# Each entry is (table, column, SQL type and default); ADD COLUMN is the only change ever made.
+ADDED_COLUMNS = [
+    ("user", "plan", "VARCHAR(20) NOT NULL DEFAULT 'free'"),
+    ("user", "stripe_customer_id", "VARCHAR(64)"),
+    ("user", "stripe_subscription_id", "VARCHAR(64)"),
+]
+
+
+def add_missing_columns(conn):
+    inspector = inspect(conn)
+    for table, column, definition in ADDED_COLUMNS:
+        if column not in {c["name"] for c in inspector.get_columns(table)}:
+            conn.execute(text('ALTER TABLE "%s" ADD COLUMN %s %s' % (table, column, definition)))
+    conn.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS ix_user_stripe_customer_id ON "user" (stripe_customer_id)'))
 
 
 def initialize_app(run_scheduler):

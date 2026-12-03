@@ -1,3 +1,12 @@
+// Kept in step with MONITOR_LIMITS in backend/app/plans.py.
+export const FREE_PLAN = {
+  id: "free",
+  name: "Free",
+  monitors: 3,
+  summary: "3 websites, email alerts and agent monitoring. No credit card.",
+  cta: "Start free",
+};
+
 export const PLANS = [
   {
     id: "starter",

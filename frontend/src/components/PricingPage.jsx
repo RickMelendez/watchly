@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import api from "../services/api";
-import { PLANS, SALES_EMAIL_URL } from "../data/plans";
+import { Link, useNavigate } from "react-router-dom";
+import { startCheckout } from "../services/api";
+import { FREE_PLAN, PLANS, SALES_EMAIL_URL } from "../data/plans";
 import SiteNav from "./site/SiteNav";
 import SiteFooter from "./site/SiteFooter";
 import SignalGrid from "./auth/SignalGrid";
@@ -27,7 +27,7 @@ export default function PricingPage() {
     setLoadingPlanId(plan.id);
     setError("");
     try {
-      const { data } = await api.post("/billing/create-checkout-session", { price_id: plan.stripePriceId });
+      const { data } = await startCheckout(plan.stripePriceId);
       if (data.url) window.location.href = data.url;
     } catch {
       setError("We couldn’t start checkout. Try again in a moment.");
@@ -49,6 +49,14 @@ export default function PricingPage() {
 
       <main className="site-wrap">
         {error && <p className="pricing__error" role="alert">{error}</p>}
+
+        <section className="pricing__free">
+          <div>
+            <h2>{FREE_PLAN.name}</h2>
+            <p>{FREE_PLAN.summary}</p>
+          </div>
+          <Link className="site-btn site-btn--ghost" to="/register">{FREE_PLAN.cta}</Link>
+        </section>
 
         <div className="pricing__plans">
           {PLANS.map((plan) => (
@@ -75,7 +83,7 @@ export default function PricingPage() {
         </div>
 
         <p className="pricing__note">
-          Paid plans start with a 14-day free trial. Starter needs no credit card.
+          Pro and Business start with a 14-day free trial. Every plan cancels from your billing page.
         </p>
       </main>
 

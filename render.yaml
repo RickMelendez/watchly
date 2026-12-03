@@ -26,6 +26,16 @@ services:
         sync: false
       - key: WATCHLY_OWNER_EMAIL   # the account that may see Watchly's own traces
         sync: false
+      - key: STRIPE_SECRET_KEY     # Stripe > Developers > API keys (test mode first)
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET # signing value of the /billing/webhook endpoint in Stripe
+        sync: false
+      - key: STRIPE_PRICE_STARTER  # price ids from Stripe > Product catalog; not secret
+        sync: false
+      - key: STRIPE_PRICE_PRO
+        sync: false
+      - key: STRIPE_PRICE_BUSINESS
+        sync: false
       - key: WEB_CONCURRENCY
         value: "2"
       - key: RUN_SCHEDULER         # the clock is the Cloudflare cron Worker, not this process
