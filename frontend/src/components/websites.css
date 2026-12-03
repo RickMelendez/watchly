@@ -1,0 +1,73 @@
+/* Websites page. Cards, KPIs, pills and the table come from overview.css; these are the page's own parts. */
+.ws-add {
+  margin-bottom: 16px;
+  padding: 20px;
+}
+
+.ws-add h2,
+.ws-table-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ws-add__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ws-add__form .input { flex: 1 1 320px; height: 44px; font-size: 14px; }
+
+.ws-add__form .ws-add__frequency { flex: 0 0 180px; cursor: pointer; }
+
+.ws-add__form .btn-accent { height: 44px; padding: 0 20px; flex: 0 0 auto; font-size: 14px; font-weight: 600; }
+
+.ws-add__error {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--color-down);
+}
+
+.ws-table-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 4px;
+}
+
+.ws-table-head span {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ws-scroll { overflow-x: auto; }
+
+.ws-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.ws-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.ws-icon:hover,
+.ws-icon:focus-visible { color: var(--ink); background: var(--bg-elevated); outline: none; }
+
+.ws-icon--danger:hover,
+.ws-icon--danger:focus-visible { color: var(--color-down); background: rgba(214, 69, 69, 0.08); }

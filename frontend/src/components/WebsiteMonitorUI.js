@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Globe, Activity, Clock, AlertTriangle, Zap, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useLocation } from "react-router-dom";
 
 import DashboardLayout from "./DashboardLayout";
-import StatsGrid from "./StatsGrid";
 import WebsitesTable from "./WebsitesTable";
 import useWebsites from "../hooks/useWebsites";
 import api from "../services/api";
 import { fetchWebsiteMetrics, addWebsite as apiAddWebsite, deleteWebsite } from "../services/api";
+import "./overview.css";
+import "./websites.css";
 
 export default function WebsiteMonitorUI() {
   const { websites, loading: initialLoading, fetchWebsites } = useWebsites();
@@ -18,7 +19,6 @@ export default function WebsiteMonitorUI() {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeAlerts, setActiveAlerts] = useState(0);
-  // notifications removed
   const [formError, setFormError] = useState("");
 
   const latestRequest = useRef(0);
@@ -119,127 +119,70 @@ export default function WebsiteMonitorUI() {
     try { await deleteWebsite(id); fetchWebsites(); } catch { }
   };
 
-  /* ── Stats config ────────────────────────────────── */
-  const stats = [
-    { icon: Globe, title: "Websites Monitored", value: websites.length, color: "text-blue-400" },
-    { icon: Activity, title: "Uptime", value: uptimes.length ? `${(average(uptimes) * 100).toFixed(1)}%` : "—" },
-    { icon: Clock, title: "Avg Response Time", value: responseTimes.length ? `${average(responseTimes).toFixed(2)} ms` : "—" },
-    { icon: AlertTriangle, title: "Active Alerts", value: activeAlerts },
-  ];
-
-  /* ── Loading screen ──────────────────────────────── */
-  if (initialLoading) {
-    return (
-      <div style={{ minHeight: "100vh", background: "var(--bg-base)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{
-            width: 36, height: 36, border: "2px solid var(--border)", borderTopColor: "#22c55e",
-            borderRadius: "50%", animation: "spin 0.8s linear infinite", margin: "0 auto 1rem"
-          }} />
-          <p style={{ color: "var(--text-muted)", fontSize: "0.8125rem", fontFamily: "JetBrains Mono, monospace" }}>
-            Fetching monitoring data...
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const downCount = monitoredWebsites.filter(site => site.status === "Down").length;
+  const uptimePct = uptimes.length ? average(uptimes) * 100 : null;
 
   return (
-    <DashboardLayout
-      pageTitle="Websites"
-      alertCount={activeAlerts}
-    >
-      {/* ── Stats ──────────────────────────────────── */}
-      <StatsGrid stats={stats} />
+    <DashboardLayout pageTitle="Websites" alertCount={activeAlerts}>
+      <section className="ov-kpis">
+        <Kpi label="Monitors" value={websites.length}
+             hint={downCount ? `${downCount} down right now` : websites.length ? "All responding" : "Add your first monitor"} />
+        <Kpi label="Uptime" value={uptimePct === null ? "—" : `${uptimePct.toFixed(1)}%`}
+             tone={uptimePct !== null && uptimePct < 99 ? "down" : undefined} hint="Average of the last 10 checks" />
+        <Kpi label="Average response" value={responseTimes.length ? `${Math.round(average(responseTimes))} ms` : "—"}
+             hint="Across every monitor" />
+        <Kpi label="Open alerts" value={activeAlerts} tone={activeAlerts ? "down" : undefined}
+             hint={activeAlerts ? "Waiting to be resolved" : "None open"} />
+      </section>
 
-      {/* ── Add Website ────────────────────────────── */}
-      <div
-        className="surface"
-        style={{ padding: "1.25rem", marginBottom: "1rem" }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.875rem" }}>
-          <Zap size={14} color="#22c55e" />
-          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--text-primary)" }}>
-            Add Website to Monitor
-          </span>
-        </div>
-
-        <form onSubmit={handleAddWebsite} style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap" }}>
+      <section className="ov-card ws-add">
+        <h2>Add a monitor</h2>
+        <form onSubmit={handleAddWebsite} className="ws-add__form">
           <input
-            className="input-dark"
-            style={{ flex: "1 1 300px" }}
+            className="input"
             type="url"
             placeholder="https://example.com"
+            aria-label="Address to monitor"
             value={url}
             onChange={(e) => { setUrl(e.target.value); setFormError(""); }}
             required
           />
-          <select
-            style={{ flex: "0 0 auto", minWidth: 130, background: "var(--bg-elevated)", border: "1px solid var(--border)", borderRadius: 6, padding: "0.5rem 0.75rem", color: "var(--text-primary)", fontSize: "0.8125rem", cursor: "pointer" }}
-            value={selectedFrequency}
-            onChange={(e) => setSelectedFrequency(Number(e.target.value))}
-          >
-            <option value={10}>10 seconds</option>
-            <option value={30}>30 seconds</option>
-            <option value={60}>1 minute</option>
-            <option value={300}>5 minutes</option>
-            <option value={600}>10 minutes</option>
-            <option value={1800}>30 minutes</option>
-            <option value={3600}>1 hour</option>
+          <select className="input ws-add__frequency" aria-label="Check every"
+                  value={selectedFrequency} onChange={(e) => setSelectedFrequency(Number(e.target.value))}>
+            {FREQUENCIES.map(([seconds, label]) => <option key={seconds} value={seconds}>Every {label}</option>)}
           </select>
-          <button className="btn-accent" type="submit" disabled={loading} style={{ flexShrink: 0 }}>
-            <Plus size={13} />
-            {loading ? "Adding..." : "Add Website"}
+          <button className="btn-accent" type="submit" disabled={loading}>
+            <Plus size={15} />
+            {loading ? "Adding…" : "Add monitor"}
           </button>
         </form>
+        {formError && <p className="ws-add__error" role="alert">{formError}</p>}
+      </section>
 
-        {formError && (
-          <div style={{ marginTop: "0.625rem", fontSize: "0.8125rem", color: "#ef4444", display: "flex", alignItems: "center", gap: "0.375rem" }}>
-            <AlertTriangle size={13} />
-            {formError}
-          </div>
-        )}
-      </div>
-
-      {/* ── Websites Table ─────────────────────────── */}
-      <div className="surface" style={{ overflow: "hidden" }}>
-        <div
-          style={{
-            padding: "0.875rem 1rem",
-            borderBottom: "1px solid var(--border)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <div>
-            <span style={{ fontWeight: 600, fontSize: "0.875rem", color: "var(--text-primary)" }}>
-              Monitored Websites
-            </span>
-            <span
-              style={{
-                marginLeft: "0.625rem",
-                fontFamily: "JetBrains Mono, monospace",
-                fontSize: "0.7rem",
-                color: "var(--text-muted)",
-                background: "var(--bg-elevated)",
-                border: "1px solid var(--border)",
-                padding: "0.1rem 0.4rem",
-                borderRadius: 4,
-              }}
-            >
-              {websites.length} total
-            </span>
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <span style={{ fontSize: "0.6875rem", color: "#22c55e", display: "flex", alignItems: "center", gap: "0.3rem" }}>
-              <span className="live-dot" /> Live
-            </span>
-          </div>
+      <section className="ov-card ov-table">
+        <div className="ws-table-head">
+          <h2>Monitors</h2>
+          <span>{query ? `${shownWebsites.length} of ${websites.length}` : `${websites.length} total`}</span>
         </div>
-
-        <WebsitesTable websites={shownWebsites} removeWebsite={removeWebsite} />
-      </div>
+        <div className="ws-scroll">
+          <WebsitesTable websites={shownWebsites} removeWebsite={removeWebsite} isFiltered={Boolean(query)} isLoading={initialLoading} />
+        </div>
+      </section>
     </DashboardLayout>
+  );
+}
+
+const FREQUENCIES = [
+  [10, "10 seconds"], [30, "30 seconds"], [60, "minute"], [300, "5 minutes"],
+  [600, "10 minutes"], [1800, "30 minutes"], [3600, "hour"],
+];
+
+function Kpi({ label, value, hint, tone }) {
+  return (
+    <div className="ov-card ov-kpi">
+      <div className="ov-kpi__label">{label}</div>
+      <div className={`ov-kpi__value${tone ? ` ov-kpi__value--${tone}` : ""}`}>{value}</div>
+      <div className="ov-kpi__hint">{hint}</div>
+    </div>
   );
 }

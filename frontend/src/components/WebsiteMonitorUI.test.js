@@ -4,7 +4,6 @@ import WebsiteMonitorUI from "./WebsiteMonitorUI";
 import { fetchWebsiteMetrics } from "../services/api";
 
 jest.mock("./DashboardLayout", () => ({ children }) => children);
-jest.mock("./StatsGrid", () => () => null);
 // Jest cannot resolve react-router-dom v7 through its package exports, so the one hook the page uses is mocked.
 jest.mock("react-router-dom", () => ({ useLocation: () => ({ search: "" }) }), { virtual: true });
 jest.mock("../hooks/use-toast", () => ({ useToast: () => ({}) }));
@@ -26,7 +25,7 @@ test("waits for real metrics before showing a monitor's status", async () => {
   const root = createRoot(container);
   try {
     await act(async () => root.render(<WebsiteMonitorUI />));
-    const statuses = () => [...container.querySelectorAll("tbody tr")].map(row => row.cells[2].textContent.trim());
+    const statuses = () => [...container.querySelectorAll("tbody tr")].map(row => row.cells[0].textContent.trim());
     expect(statuses()).toEqual(["Loading…", "Loading…", "Loading…"]);
     await act(async () => {
       resolve[1]({ hasData: true, uptime: 0, response_time: 20 });
