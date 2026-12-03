@@ -15,6 +15,15 @@ const CATEGORY_COLORS = { agent: INK, llm: "#3B6FD8", tool: "#E08A00", http: "#1
 const LOCAL_PROVIDERS = new Set(["ollama"]);
 const WINDOWS = [{ minutes: 60, label: "1 hour" }, { minutes: 1440, label: "24 hours" }, { minutes: 10080, label: "7 days" }];
 
+// Before a project exists the page keeps its full layout, like the Figma dashboard, with every value empty.
+const EMPTY_SUMMARY = {
+  totals: { runs: 0, failed: 0, failure_rate: null, p50_ms: null, p95_ms: null, model_calls: 0, input_tokens: 0, output_tokens: 0 },
+  models: [],
+  series: [],
+  incidents: [],
+};
+const NO_PROJECT_HINT = "Create a project above, then send your agent's OpenTelemetry spans to /v1/traces with its key.";
+
 const fmtMs = (v) => (v == null ? "—" : v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${Math.round(v)} ms`);
 const fmtNum = (v) => (v == null ? "Not reported" : v.toLocaleString());
 const fmtTokens = (input, output) => (input == null && output == null ? "Not reported" : `${fmtNum(input)} / ${fmtNum(output)}`);
@@ -97,10 +106,12 @@ export default function AgentRunsPage() {
 
       {project && !summary && !loadError && <div className="ov-card ov-message"><p>Loading agent runs…</p></div>}
       {summary && <Overview summary={summary} minutes={minutes} />}
+      {!project && <Overview summary={EMPTY_SUMMARY} minutes={minutes} />}
 
       {openTrace && <Waterfall trace={openTrace} onClose={() => setOpenTrace(null)} />}
 
       {summary && <RunsTable runs={runs} total={summary.totals.runs} onOpen={openRun} />}
+      {!project && <RunsTable runs={[]} total={0} onOpen={openRun} emptyText={NO_PROJECT_HINT} />}
     </DashboardLayout>
   );
 }
@@ -158,8 +169,9 @@ function Overview({ summary, minutes }) {
                   <YAxis stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
                   <Tooltip labelFormatter={(t) => fmtTime(t)}
                            contentStyle={{ background: "#fff", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13 }} />
-                  <Bar dataKey="ok" name="Succeeded" stackId="runs" fill={INK} />
-                  <Bar dataKey="failed" name="Failed" stackId="runs" fill={ERROR_COLOR} />
+                  {/* No entry animation: each refresh redraws the chart and would restart it, leaving the bars empty. */}
+                  <Bar dataKey="ok" name="Succeeded" stackId="runs" fill={INK} isAnimationActive={false} />
+                  <Bar dataKey="failed" name="Failed" stackId="runs" fill={ERROR_COLOR} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -188,7 +200,7 @@ function Overview({ summary, minutes }) {
   );
 }
 
-function RunsTable({ runs, total, onOpen }) {
+function RunsTable({ runs, total, onOpen, emptyText = "No agent runs in this range." }) {
   return (
     <section className="ov-card ov-table">
       <div className="ar-table-head">
@@ -206,7 +218,7 @@ function RunsTable({ runs, total, onOpen }) {
           </thead>
           <tbody>
             {runs.length === 0 ? (
-              <tr><td colSpan={9} className="ov-empty">No agent runs in this range.</td></tr>
+              <tr><td colSpan={9} className="ov-empty">{emptyText}</td></tr>
             ) : runs.map((run) => (
               <tr key={run.trace_id} className="ar-row" tabIndex={0} onClick={() => onOpen(run.trace_id)}
                   onKeyDown={(e) => e.key === "Enter" && onOpen(run.trace_id)}>

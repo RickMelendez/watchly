@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Globe, Activity, Clock, AlertTriangle, Zap, Plus } from "lucide-react";
+import { useLocation } from "react-router-dom";
 
 import DashboardLayout from "./DashboardLayout";
 import StatsGrid from "./StatsGrid";
@@ -10,6 +11,8 @@ import { fetchWebsiteMetrics, addWebsite as apiAddWebsite, deleteWebsite } from 
 
 export default function WebsiteMonitorUI() {
   const { websites, loading: initialLoading, fetchWebsites } = useWebsites();
+  // The header search sends ?q=; it narrows the table, not the totals above it.
+  const query = (new URLSearchParams(useLocation().search).get("q") || "").trim().toLowerCase();
   const [metricsById, setMetricsById] = useState({});
   const [selectedFrequency, setSelectedFrequency] = useState(60);
   const [url, setUrl] = useState("");
@@ -88,6 +91,9 @@ export default function WebsiteMonitorUI() {
     ...metricsById[site.id],
     status: metricsById[site.id]?.status ?? "Loading…",
   }));
+  const shownWebsites = query
+    ? monitoredWebsites.filter(site => `${site.name} ${site.url}`.toLowerCase().includes(query))
+    : monitoredWebsites;
   const uptimes = monitoredWebsites.map(site => site.numericUptime).filter(Number.isFinite);
   const responseTimes = monitoredWebsites.map(site => site.numericResponseTime).filter(time => time > 0);
   const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -238,7 +244,7 @@ export default function WebsiteMonitorUI() {
           </div>
         </div>
 
-        <WebsitesTable websites={monitoredWebsites} removeWebsite={removeWebsite} />
+        <WebsitesTable websites={shownWebsites} removeWebsite={removeWebsite} />
       </div>
     </DashboardLayout>
   );

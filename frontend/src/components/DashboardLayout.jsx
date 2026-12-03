@@ -1,61 +1,29 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import {
-    Globe,
-    LayoutDashboard,
-    Bell,
-    LogOut,
-    Activity,
-    RefreshCw,
-    Server,
-    Rocket,
-    AlertTriangle,
-    FileText,
-    GitBranch,
-    Shield,
-    BarChart3,
-    Bot,
-    Plus,
-} from "lucide-react";
+import { LogOut, Plus, RefreshCw, Search } from "lucide-react";
 
 import WatchlyMark from "./site/WatchlyMark";
 import { getProfile } from "../services/api";
 
+// One flat list, text only, as in the Figma dashboard.
 const NAV = [
-    {
-        group: "Overview",
-        items: [{ label: "Overview", icon: LayoutDashboard, path: "/dashboard" }],
-    },
-    {
-        group: "Telemetry",
-        items: [
-            { label: "Traffic", icon: BarChart3, path: "/dashboard/traffic" },
-            { label: "Agent runs", icon: Bot, path: "/dashboard/agent-runs" },
-        ],
-    },
-    {
-        group: "Monitors",
-        items: [
-            { label: "Websites", icon: Globe, path: "/dashboard/websites" },
-            { label: "Uptime", icon: Activity, path: "/dashboard/uptime" },
-            { label: "API monitoring", icon: Activity, path: "/dashboard/api-monitoring" },
-            { label: "Containers", icon: Server, path: "/dashboard/containers" },
-        ],
-    },
-    {
-        group: "Operations",
-        items: [
-            { label: "Incidents", icon: AlertTriangle, path: "/dashboard/incidents" },
-            { label: "Alerts", icon: Bell, path: "/dashboard/alerts" },
-            { label: "Logs", icon: FileText, path: "/dashboard/logs" },
-            { label: "Deployments", icon: Rocket, path: "/dashboard/deployments" },
-            { label: "Pipelines", icon: GitBranch, path: "/dashboard/pipelines" },
-            { label: "Security", icon: Shield, path: "/dashboard/security" },
-            { label: "Analytics", icon: BarChart3, path: "/dashboard/analytics" },
-        ],
-    },
+    { label: "Overview", path: "/dashboard" },
+    { label: "Websites", path: "/dashboard/websites" },
+    { label: "Uptime", path: "/dashboard/uptime" },
+    { label: "Incidents", path: "/dashboard/incidents" },
+    { label: "Alerts", path: "/dashboard/alerts" },
+    { label: "Logs", path: "/dashboard/logs" },
+    { label: "Traffic", path: "/dashboard/traffic" },
+    { label: "Agent runs", path: "/dashboard/agent-runs" },
+    { label: "API monitoring", path: "/dashboard/api-monitoring" },
+    { label: "Containers", path: "/dashboard/containers" },
+    { label: "Deployments", path: "/dashboard/deployments" },
+    { label: "Pipelines", path: "/dashboard/pipelines" },
+    { label: "Security", path: "/dashboard/security" },
+    { label: "Analytics", path: "/dashboard/analytics" },
 ];
 
+const INCIDENTS_PATH = "/dashboard/incidents";
 const ADD_MONITOR_PATH = "/dashboard/websites";
 const FALLBACK_USER_LABEL = "Account";
 
@@ -74,6 +42,7 @@ export default function DashboardLayout({
     const navigate = useNavigate();
     const location = useLocation();
     const [userEmail, setUserEmail] = useState(cachedEmail || FALLBACK_USER_LABEL);
+    const [search, setSearch] = useState("");
 
     useEffect(() => {
         if (cachedEmail) return;
@@ -86,6 +55,12 @@ export default function DashboardLayout({
             .catch(() => {});
         return () => { isMounted = false; };
     }, []);
+
+    const handleSearch = (e) => {
+        e.preventDefault();
+        const query = search.trim();
+        navigate(query ? `${ADD_MONITOR_PATH}?q=${encodeURIComponent(query)}` : ADD_MONITOR_PATH);
+    };
 
     const handleLogout = () => {
         cachedEmail = null;
@@ -102,27 +77,21 @@ export default function DashboardLayout({
                 </button>
 
                 <nav className="dash-nav">
-                    {NAV.map(({ group, items }) => (
-                        <div key={group} className="dash-nav__group">
-                            <div className="dash-nav__label">{group}</div>
-                            {items.map(({ label, icon: Icon, path }) => {
-                                const isActive = location.pathname === path;
-                                const showBadge = path === "/dashboard/incidents" && alertCount > 0;
-                                return (
-                                    <button
-                                        key={path}
-                                        className={`sidebar-link${isActive ? " active" : ""}`}
-                                        onClick={() => navigate(path)}
-                                        aria-current={isActive ? "page" : undefined}
-                                    >
-                                        <Icon size={15} strokeWidth={isActive ? 2.4 : 1.9} />
-                                        <span>{label}</span>
-                                        {showBadge && <span className="dash-nav__badge">{alertCount > 9 ? "9+" : alertCount}</span>}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    ))}
+                    {NAV.map(({ label, path }) => {
+                        const isActive = location.pathname === path;
+                        const showBadge = path === INCIDENTS_PATH && alertCount > 0;
+                        return (
+                            <button
+                                key={path}
+                                className={`sidebar-link${isActive ? " active" : ""}`}
+                                onClick={() => navigate(path)}
+                                aria-current={isActive ? "page" : undefined}
+                            >
+                                <span>{label}</span>
+                                {showBadge && <span className="dash-nav__badge">{alertCount > 9 ? "9+" : alertCount}</span>}
+                            </button>
+                        );
+                    })}
                 </nav>
 
                 <div className="dash-user">
@@ -145,19 +114,21 @@ export default function DashboardLayout({
                     </div>
 
                     <div className="dash-actions">
+                        <form className="dash-search" role="search" onSubmit={handleSearch}>
+                            <Search size={14} aria-hidden="true" />
+                            <input
+                                type="search"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search monitors"
+                                aria-label="Search monitors"
+                            />
+                        </form>
                         {onRefresh && (
                             <button className="btn-ghost dash-icon-btn" onClick={onRefresh} disabled={refreshing} aria-label="Refresh">
                                 <RefreshCw size={15} style={{ animation: refreshing ? "spin 1s linear infinite" : "none" }} />
                             </button>
                         )}
-                        <button
-                            className="btn-ghost dash-icon-btn"
-                            onClick={() => navigate("/dashboard/alerts")}
-                            aria-label={alertCount > 0 ? `${alertCount} open alerts` : "Alerts"}
-                        >
-                            <Bell size={15} />
-                            {alertCount > 0 && <span className="dash-bell-dot" />}
-                        </button>
                         <button className="btn-accent dash-add" onClick={() => navigate(ADD_MONITOR_PATH)}>
                             <Plus size={15} strokeWidth={2.4} />
                             Add monitor

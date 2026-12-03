@@ -5,6 +5,8 @@ import { fetchWebsiteMetrics } from "../services/api";
 
 jest.mock("./DashboardLayout", () => ({ children }) => children);
 jest.mock("./StatsGrid", () => () => null);
+// Jest cannot resolve react-router-dom v7 through its package exports, so the one hook the page uses is mocked.
+jest.mock("react-router-dom", () => ({ useLocation: () => ({ search: "" }) }), { virtual: true });
 jest.mock("../hooks/use-toast", () => ({ useToast: () => ({}) }));
 jest.mock("../hooks/useWebsites", () => {
   const websites = [1, 2, 3].map(id => ({ id, url: "https://example.com/" + id }));

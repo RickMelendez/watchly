@@ -48,7 +48,6 @@
   --accent-foreground: 210 40% 98%;
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
   --input: 217.2 32.6% 17.5%;
   --ring: 142.1 76.2% 36.3%;
   --card: 222.2 84% 4.9%;
@@ -99,7 +98,6 @@ html.light {
   --accent-foreground: 222.2 47.4% 11.2%;
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 210 40% 98%;
-  --border: 214.3 31.8% 91.4%;
   --input: 214.3 31.8% 91.4%;
   --ring: 142.1 76.2% 36.3%;
   --card: 0 0% 100%;
@@ -733,4 +731,62 @@ code {
 
 .dashboard-content {
   padding: 24px 32px 40px;
+}
+
+/* ─── Dashboard shell: Figma colors ──────────────────── */
+/* The Figma dashboard puts a gray sidebar beside a white page; the cards keep their borders. */
+.dashboard-layout,
+.dashboard-content { background: var(--bg-surface); }
+
+.dashboard-sidebar {
+  background: var(--bg-base);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.dash-nav { padding-top: 4px; }
+
+.dash-nav .sidebar-link { padding: 7px 12px; margin-bottom: 2px; }
+
+.dash-nav .sidebar-link:hover { background: var(--bg-hover); }
+
+.dash-nav .sidebar-link.active {
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(14, 20, 48, 0.06);
+}
+
+.dash-user { border-top-color: var(--border-subtle); }
+
+.dashboard-topbar {
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom: none;
+}
+
+.dash-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 240px;
+  height: 40px;
+  padding: 0 12px;
+  color: var(--text-muted);
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.dash-search:focus-within {
+  background: var(--bg-surface);
+  border-color: var(--border);
+}
+
+.dash-search input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  outline: none;
 }
