@@ -5,6 +5,7 @@ from app import db
 from datetime import datetime, timedelta
 from collections import defaultdict
 from app.routes.auth import token_required
+from app.schedule import FREQUENCY_ERROR, is_valid_frequency
 
 metrics_ns = Namespace('metrics', description="Website Metrics Endpoints")
 sites_ns = Namespace('sites', description="Manage Monitoring Frequency")
@@ -207,10 +208,8 @@ class UpdateFrequency(Resource):
         data = request.get_json()
         new_frequency = data.get("frequency")
 
-        # Validate the requested frequency
-        allowed_frequencies = [10, 30, 60, 300, 600, 1800, 3600]
-        if new_frequency not in allowed_frequencies:
-            return {"error": "Invalid frequency. Choose from 10, 30, 60, 300, 600, 1800, 3600 seconds."}, 400
+        if not is_valid_frequency(new_frequency):
+            return {"error": FREQUENCY_ERROR}, 400
 
         # Check if the website exists and belongs to the user making the request
         website = Website.query.filter_by(id=website_id, user_id=current_user.id).first()

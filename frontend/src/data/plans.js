@@ -33,7 +33,7 @@ export const PLANS = [
     description: "For teams that need reliability and deeper insights.",
     features: [
       "50 websites monitored",
-      "10-second check interval",
+      "30-second check interval",
       "Email + SMS alerts",
       "90-day metric history",
       "API access",
@@ -52,7 +52,7 @@ export const PLANS = [
     description: "For organizations that demand zero downtime.",
     features: [
       "Unlimited websites",
-      "5-second check interval",
+      "30-second check interval",
       "All alert channels",
       "1-year metric history",
       "AI root cause analysis",

@@ -4,6 +4,7 @@ from flask_restx import Namespace, Resource, fields
 from flask import request, jsonify
 from app import db
 from app.routes.auth import token_required
+from app.schedule import DEFAULT_FREQUENCY_SECONDS, FREQUENCY_ERROR, is_valid_frequency
 
 
 websites_ns = Namespace("websites", description="Manage Websites")
@@ -24,7 +25,7 @@ def create_website(current_user, data):
     data = data or {}
     url = str(data.get("url", "")).strip()
     name = str(data.get("name", "")).strip()
-    frequency = data.get("frequency", 5)
+    frequency = data.get("frequency", DEFAULT_FREQUENCY_SECONDS)
 
     if not url or not name:
         return {"error": "Missing required fields"}, 400
@@ -34,8 +35,8 @@ def create_website(current_user, data):
         return {"error": "URL must start with http:// or https:// and contain no spaces"}, 400
     if len(name) > 100:
         return {"error": "Name must be 100 characters or fewer"}, 400
-    if not isinstance(frequency, int) or not (1 <= frequency <= 1440):
-        return {"error": "Frequency must be between 1 and 1440 minutes"}, 400
+    if not is_valid_frequency(frequency):
+        return {"error": FREQUENCY_ERROR}, 400
 
     limit = monitor_limit(current_user)
     if limit is not None and Website.query.filter_by(user_id=current_user.id).count() >= limit:
@@ -76,7 +77,7 @@ add_website_model = websites_ns.model(
     {
         "url": fields.String(required=True, description="Website URL"),
         "name": fields.String(required=True, description="Website Name"),
-        "frequency": fields.Integer(default=5, description="Monitoring Frequency (minutes)"),
+        "frequency": fields.Integer(default=DEFAULT_FREQUENCY_SECONDS, description="Check interval in seconds"),
     },
 )
 
@@ -86,7 +87,7 @@ update_website_model = websites_ns.model(
         "website_id": fields.Integer(required=True, description="Website ID"),
         "url": fields.String(description="Updated URL"),
         "name": fields.String(description="Updated Name"),
-        "frequency": fields.Integer(description="Updated Frequency (minutes)"),
+        "frequency": fields.Integer(description="Check interval in seconds"),
     },
 )
 
@@ -193,7 +194,9 @@ class UpdateWebsite(Resource):
             website.url = url
         if name:
             website.name = name
-        if frequency:
+        if frequency is not None:
+            if not is_valid_frequency(frequency):
+                return {"error": FREQUENCY_ERROR}, 400
             website.frequency = frequency
 
         # Commit changes

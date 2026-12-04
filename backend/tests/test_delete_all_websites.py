@@ -32,7 +32,7 @@ def _signup(client):
 
 def _add_monitor(client, headers, path):
     response = client.post("/websites/", headers=headers,
-                           json={"url": "https://example.com/%s" % path, "name": path, "frequency": 5})
+                           json={"url": "https://example.com/%s" % path, "name": path, "frequency": 60})
     return response.get_json()["id"]
 
 

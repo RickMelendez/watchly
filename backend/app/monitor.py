@@ -5,7 +5,9 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from app import create_app, db
 from app.models import Website, Metric, Alert, User
 from datetime import datetime
+from sqlalchemy import func
 from sqlalchemy.orm import sessionmaker
+from app.schedule import select_due
 from app.utils.logger import logger
 from sqlalchemy.sql import text  # Ensure text is imported
 import time
@@ -68,7 +70,13 @@ async def check_websites(website):
 # Function to check all websites
 async def check_all_websites(app):
     with app.app_context():
-        websites = db.session.execute(db.select(Website)).scalars().all()
+        all_websites = db.session.execute(db.select(Website)).scalars().all()
+        last_checked = dict(db.session.execute(
+            db.select(Metric.website_id, func.max(Metric.timestamp)).group_by(Metric.website_id)
+        ).all())
+        websites = select_due(all_websites, last_checked, datetime.utcnow())
+        if not websites:
+            return
         semaphore = asyncio.Semaphore(10)
 
         async def limited_check(website):

@@ -54,7 +54,7 @@ const PAGES = [
         rows: [
           ["Name", "Friendly label for the website, for example Production API"],
           ["URL", "The full URL to monitor, including the protocol (https://)"],
-          ["Check interval", "How often Watchly checks the URL (default: 30 seconds)"],
+          ["Check interval", "How often Watchly checks the URL (default: 1 minute, shortest: 30 seconds)"],
           ["Status", "Current state: Online, Offline or Degraded"],
           ["Response time", "Last recorded HTTP response time in milliseconds"],
           ["Uptime %", "Rolling percentage of successful checks over 30 days"],

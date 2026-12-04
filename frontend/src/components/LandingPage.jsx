@@ -25,7 +25,7 @@ const FAQ_ITEMS = [
   },
   {
     question: "How fast are the checks?",
-    answer: "Checks run every 30 seconds by default. You can change the frequency for each website from your dashboard.",
+    answer: "Checks run every minute by default. You can set each website anywhere from every 30 seconds to once an hour.",
   },
 ];
 

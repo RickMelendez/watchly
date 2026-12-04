@@ -72,7 +72,7 @@ def _plan(client, auth):
 
 def _add_monitors(client, auth, count):
     return [client.post("/websites/add", headers=auth,
-                        json={"url": "https://example.com/%d" % i, "name": "site %d" % i, "frequency": 5})
+                        json={"url": "https://example.com/%d" % i, "name": "site %d" % i, "frequency": 60})
             for i in range(count)]
 
 
@@ -146,7 +146,7 @@ def test_should_apply_the_limit_to_the_other_create_route(client, app):
     _add_monitors(client, auth, 3)
 
     response = client.post("/websites/", headers=auth,
-                           json={"url": "https://example.com/x", "name": "x", "frequency": 5})
+                           json={"url": "https://example.com/x", "name": "x", "frequency": 60})
 
     assert response.status_code == 403
 
