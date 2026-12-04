@@ -1,29 +1,13 @@
-/* Websites page. Cards, KPIs, pills and the table come from overview.css; these are the page's own parts. */
-.ws-add {
-  margin-bottom: 16px;
-  padding: 20px;
-}
-
-.ws-add h2,
-.ws-table-head h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
+/* Websites page parts the shared kit (dashboard/kit.css) does not cover. */
 .ws-add__form {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 8px;
 }
 
-.ws-add__form .input { flex: 1 1 320px; height: 44px; font-size: 14px; }
-
+.ws-add__form .input { flex: 1 1 320px; }
 .ws-add__form .ws-add__frequency { flex: 0 0 180px; cursor: pointer; }
-
-.ws-add__form .btn-accent { height: 44px; padding: 0 20px; flex: 0 0 auto; font-size: 14px; font-weight: 600; }
+.ws-add__form .btn { height: 34px; }
 
 .ws-add__error {
   margin: 10px 0 0;
@@ -31,72 +15,11 @@
   color: var(--color-down);
 }
 
-.ws-table-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 20px 20px 4px;
-}
-
-.ws-table-head span {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.ws-scroll { overflow-x: auto; }
-
 .ws-actions {
   display: flex;
   justify-content: flex-end;
   gap: 4px;
 }
-
-.ws-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  color: var(--text-muted);
-  background: none;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: color 150ms ease, background-color 150ms ease;
-}
-
-.ws-icon:hover,
-.ws-icon:focus-visible { color: var(--ink); background: var(--bg-elevated); outline: none; }
-
-.ws-icon--danger:hover,
-.ws-icon--danger:focus-visible { color: var(--color-down); background: rgba(214, 69, 69, 0.08); }
-
-.ws-table-head__side {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-/* Delete reads as a word, not just an icon, so it is found without hovering. */
-.ws-delete {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-down);
-  background: none;
-  border: 1px solid rgba(214, 69, 69, 0.3);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-
-.ws-delete:hover,
-.ws-delete:focus-visible { background: rgba(214, 69, 69, 0.08); outline: none; }
 
 .ws-confirm {
   display: flex;
@@ -104,8 +27,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 12px 20px 4px;
-  padding: 14px 16px;
+  margin: 12px 20px !important;
+  padding: 12px 16px !important;
   background: rgba(214, 69, 69, 0.06);
   border: 1px solid rgba(214, 69, 69, 0.25);
   border-radius: 8px;
@@ -120,16 +43,4 @@
 
 .ws-confirm__actions { display: flex; gap: 8px; }
 
-.ws-confirm__actions button { height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600; }
-
-.ws-confirm__delete {
-  color: #fff;
-  background: var(--color-down);
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.ws-confirm__delete:disabled { opacity: 0.6; cursor: default; }
-
-.ws-delete-error { margin: 8px 20px 0; }
+.ws-delete-error { margin: 0 20px 12px !important; padding: 0 !important; }

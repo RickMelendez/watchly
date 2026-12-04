@@ -2,7 +2,10 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
+import { Activity, Bot, ChartLine, Globe, Timer, TriangleAlert } from "lucide-react";
+
 import DashboardLayout from "./DashboardLayout";
+import { Badge, Card, EmptyState, Kpi, KpiRow, Loading } from "./dashboard/kit";
 import { getDashboardSummary } from "../services/api";
 import "./overview.css";
 
@@ -13,6 +16,7 @@ const MAX_TABLE_ROWS = 6;
 const HISTORY_LABEL = { up: "Up", slow: "Slow", down: "Down" };
 
 const STATUS_LABEL = { up: "Up", down: "Down", slow: "Slow", pending: "Pending" };
+const STATUS_TONE = { up: "up", down: "down", slow: "warn" };
 
 function today() {
     return new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
@@ -58,14 +62,14 @@ export default function DashboardHome() {
     if (!summary) {
         return (
             <DashboardLayout {...layoutProps}>
-                {loadError ? (
-                    <div className="ov-card ov-message">
-                        <p>Could not reach the Watchly API. It can take a minute to wake up.</p>
-                        <button className="btn-ghost" onClick={load}>Try again</button>
-                    </div>
-                ) : (
-                    <div className="ov-card ov-message"><p>Loading your monitors…</p></div>
-                )}
+                <Card>
+                    {loadError ? (
+                        <EmptyState icon={TriangleAlert} title="Could not reach the Watchly API"
+                                    text="It can take a minute to wake up.">
+                            <button className="btn btn--secondary" onClick={load}>Try again</button>
+                        </EmptyState>
+                    ) : <Loading text="Loading your monitors…" />}
+                </Card>
             </DashboardLayout>
         );
     }
@@ -89,28 +93,23 @@ export default function DashboardHome() {
     return (
         <DashboardLayout {...layoutProps}>
             {loadError && (
-                <div className="ov-banner">Showing the last data loaded. The API did not answer the latest refresh.</div>
+                <p className="kit-error">Showing the last data loaded. The API did not answer the latest refresh.</p>
             )}
 
-            <section className="ov-kpis">
-                <Kpi label="Monitors up" value={hasMonitors ? `${upCount} of ${total}` : "0"}
-                     hint={monitorsHint(hasMonitors, down, slow)}
-                     tone={down.length ? "down" : null} />
-                <Kpi label="Uptime" value={hasMonitors ? `${uptime}%` : "—"}
-                     hint={hasMonitors ? `Latest check across ${total} monitor${total === 1 ? "" : "s"}` : "No checks yet"} />
-                <Kpi label="Average response" value={hasMonitors ? formatMs(avgResponse) : "—"}
-                     hint={hasMonitors ? "Latest check, all monitors" : "No checks yet"} />
-                <Kpi label="Open incidents" value={openIncidents}
-                     hint={incidentHint(alerts, agentIncidents)}
-                     tone={openIncidents ? "down" : null} />
-            </section>
+            <KpiRow>
+                <Kpi icon={Globe} label="Monitors up" value={hasMonitors ? `${upCount} of ${total}` : "0"}
+                     note={monitorsHint(hasMonitors, down, slow)} tone={down.length ? "down" : undefined} />
+                <Kpi icon={Activity} label="Uptime" value={hasMonitors ? `${uptime}%` : "—"}
+                     note={hasMonitors ? `Latest check across ${total} monitor${total === 1 ? "" : "s"}` : "No checks yet"} />
+                <Kpi icon={Timer} label="Average response" value={hasMonitors ? formatMs(avgResponse) : "—"}
+                     note={hasMonitors ? "Latest check, all monitors" : "No checks yet"} />
+                <Kpi icon={TriangleAlert} label="Open incidents" value={openIncidents}
+                     note={incidentHint(alerts, agentIncidents)} tone={openIncidents ? "down" : undefined} />
+            </KpiRow>
 
-            <section className="ov-row">
-                <div className="ov-card ov-chart">
-                    <div className="ov-card__head">
-                        <h2>Response time, last 24 hours</h2>
-                        <span>Average of all monitors</span>
-                    </div>
+            <div className="kit-grid-2">
+                <Card title="Response time, last 24 hours" icon={ChartLine}
+                      actions={<span className="kit-muted ov-chart__note">Average of all monitors</span>}>
                     <div className="ov-chart__body">
                         {trend.length === 0 ? (
                             <p className="ov-empty">The chart fills in after the first checks run.</p>
@@ -129,86 +128,94 @@ export default function DashboardHome() {
                             </ResponsiveContainer>
                         )}
                     </div>
-                </div>
+                </Card>
 
                 {alerts.length ? (
-                    <div className="ov-card ov-incident">
-                        <span className="ov-pill ov-pill--down">Down</span>
-                        <h2>{toHost(alerts[0].website_name)}</h2>
-                        <p>{alerts[0].alert_type} since {toLocalTime(alerts[0].timestamp)}</p>
-                        <ul>
-                            {alerts.slice(0, MAX_INCIDENT_ROWS).map((a) => (
-                                <li key={a.id}>
-                                    <span>{toLocalTime(a.timestamp)}</span>
-                                    {toHost(a.website_name)}: {a.alert_type}
-                                </li>
-                            ))}
-                        </ul>
-                        {agentIncidents.length > 0 && (
-                            <p>Also {agentIncidents.length} agent{agentIncidents.length === 1 ? "" : "s"} failing.</p>
-                        )}
-                        <button className="ov-incident__btn" onClick={() => navigate("/dashboard/incidents")}>Open incident</button>
-                    </div>
+                    <Card title="Active incident" icon={TriangleAlert} actions={<Badge tone="down">Down</Badge>}>
+                        <div className="ov-incident">
+                            <h3>{toHost(alerts[0].website_name)}</h3>
+                            <p>{alerts[0].alert_type} since {toLocalTime(alerts[0].timestamp)}</p>
+                            <ul>
+                                {alerts.slice(0, MAX_INCIDENT_ROWS).map((a) => (
+                                    <li key={a.id}>
+                                        <span>{toLocalTime(a.timestamp)}</span>
+                                        {toHost(a.website_name)}: {a.alert_type}
+                                    </li>
+                                ))}
+                            </ul>
+                            {agentIncidents.length > 0 && (
+                                <p>Also {agentIncidents.length} agent{agentIncidents.length === 1 ? "" : "s"} failing.</p>
+                            )}
+                            <button className="btn btn--secondary" onClick={() => navigate("/dashboard/incidents")}>Open incident</button>
+                        </div>
+                    </Card>
                 ) : agentIncidents.length ? (
-                    <div className="ov-card ov-incident">
-                        <span className="ov-pill ov-pill--down">Failing</span>
-                        <h2>{agentIncidents[0].agent}</h2>
-                        <p>{agentIncidents[0].project_name}: {agentIncidents[0].error_type || "run failed"} since {toLocalTime(agentIncidents[0].opened_at)}</p>
-                        <ul>
-                            {agentIncidents.slice(0, MAX_INCIDENT_ROWS).map((i) => (
-                                <li key={i.id}>
-                                    <span>{toLocalTime(i.last_failure_at)}</span>
-                                    {i.agent}: {i.failures} failed run{i.failures === 1 ? "" : "s"}
-                                </li>
-                            ))}
-                        </ul>
-                        <button className="ov-incident__btn" onClick={() => navigate("/dashboard/agent-runs")}>Open agent runs</button>
-                    </div>
+                    <Card title="Active incident" icon={Bot} actions={<Badge tone="down">Failing</Badge>}>
+                        <div className="ov-incident">
+                            <h3>{agentIncidents[0].agent}</h3>
+                            <p>{agentIncidents[0].project_name}: {agentIncidents[0].error_type || "run failed"} since {toLocalTime(agentIncidents[0].opened_at)}</p>
+                            <ul>
+                                {agentIncidents.slice(0, MAX_INCIDENT_ROWS).map((i) => (
+                                    <li key={i.id}>
+                                        <span>{toLocalTime(i.last_failure_at)}</span>
+                                        {i.agent}: {i.failures} failed run{i.failures === 1 ? "" : "s"}
+                                    </li>
+                                ))}
+                            </ul>
+                            <button className="btn btn--secondary" onClick={() => navigate("/dashboard/agent-runs")}>Open agent runs</button>
+                        </div>
+                    </Card>
                 ) : (
-                    <div className="ov-card ov-calm">
-                        <span className="ov-pill ov-pill--up">All clear</span>
-                        <h2>{hasMonitors ? "Nothing needs you." : "Nothing to watch yet."}</h2>
-                        <p>
-                            {hasMonitors
-                                ? "Every monitor answered its last check. You'll hear about the ones that don't."
-                                : "Add a URL and Watchly checks it every 30 seconds."}
-                        </p>
-                        {!hasMonitors && (
-                            <button className="btn-accent" onClick={() => navigate("/dashboard/websites")}>Add monitor</button>
-                        )}
-                    </div>
+                    <Card title="Incidents" icon={TriangleAlert} actions={<Badge tone="up">All clear</Badge>}>
+                        <div className="ov-incident">
+                            <h3>{hasMonitors ? "Nothing needs you." : "Nothing to watch yet."}</h3>
+                            <p>
+                                {hasMonitors
+                                    ? "Every monitor answered its last check. You'll hear about the ones that don't."
+                                    : "Add a URL and Watchly checks it every 30 seconds."}
+                            </p>
+                            {!hasMonitors && (
+                                <button className="btn btn--primary" onClick={() => navigate("/dashboard/websites")}>Add monitor</button>
+                            )}
+                        </div>
+                    </Card>
                 )}
-            </section>
+            </div>
 
-            <section className="ov-card ov-table">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Status</th><th>Monitor</th><th>Uptime, 24 h</th><th>Response</th>
-                            <th>Last 24 hours</th><th>Last check</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {sites.length === 0 ? (
-                            <tr><td colSpan={6} className="ov-empty">No monitors yet.</td></tr>
-                        ) : sites.slice(0, MAX_TABLE_ROWS).map((site) => (
-                            <tr key={site.id}>
-                                <td><span className={`ov-pill ov-pill--${site.status}`}>{STATUS_LABEL[site.status] || site.status}</span></td>
-                                <td className="ov-site" title={site.url}>{toHost(site.url)}</td>
-                                <td className="ov-num">{site.last_check ? `${site.uptime_pct}%` : "—"}</td>
-                                <td className="ov-num">{site.response_time ? formatMs(site.response_time) : "—"}</td>
-                                <td><History states={site.history || []} /></td>
-                                <td className="ov-num">{site.last_check ? timeAgo(site.last_check) : "Never"}</td>
+            <Card title="Monitors" icon={Globe} meta={sites.length}
+                  actions={sites.length > MAX_TABLE_ROWS && (
+                      <button className="btn btn--ghost btn--sm" onClick={() => navigate("/dashboard/websites")}>
+                          View all {sites.length}
+                      </button>
+                  )}>
+                <div className="kit-table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Status</th><th>Monitor</th><th>Uptime, 24 h</th><th>Response</th>
+                                <th>Last 24 hours</th><th>Last check</th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
-                {sites.length > MAX_TABLE_ROWS && (
-                    <button className="ov-table__more" onClick={() => navigate("/dashboard/websites")}>
-                        Show all {sites.length} monitors
-                    </button>
-                )}
-            </section>
+                        </thead>
+                        <tbody>
+                            {sites.length === 0 ? (
+                                <tr><td colSpan={6} className="ov-empty">No monitors yet.</td></tr>
+                            ) : sites.slice(0, MAX_TABLE_ROWS).map((site) => (
+                                <tr key={site.id}>
+                                    <td><Badge tone={STATUS_TONE[site.status]}>{STATUS_LABEL[site.status] || site.status}</Badge></td>
+                                    <td title={site.url}>
+                                        <span className="kit-strong">{toHost(site.url)}</span>
+                                        <span className="kit-sub">{site.url}</span>
+                                    </td>
+                                    <td className="kit-num">{site.last_check ? `${site.uptime_pct}%` : "—"}</td>
+                                    <td className="kit-num">{site.response_time ? formatMs(site.response_time) : "—"}</td>
+                                    <td><History states={site.history || []} /></td>
+                                    <td className="kit-num kit-muted">{site.last_check ? timeAgo(site.last_check) : "Never"}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </Card>
         </DashboardLayout>
     );
 }
@@ -255,14 +262,4 @@ function incidentHint(alerts, agentIncidents) {
     if (alerts.length) return `Latest at ${toLocalTime(alerts[0].timestamp)}`;
     if (agentIncidents.length) return `Agent failing since ${toLocalTime(agentIncidents[0].opened_at)}`;
     return "None open";
-}
-
-function Kpi({ label, value, hint, tone }) {
-    return (
-        <div className="ov-card ov-kpi">
-            <div className="ov-kpi__label">{label}</div>
-            <div className={`ov-kpi__value${tone ? ` ov-kpi__value--${tone}` : ""}`}>{value}</div>
-            <div className="ov-kpi__hint">{hint}</div>
-        </div>
-    );
 }

@@ -1,52 +1,40 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { GitBranch, CheckCircle2, XCircle, Loader2, Circle, Clock, Plus, RefreshCw, Trash2, X, Activity } from "lucide-react";
+import { Circle, CircleCheck, CircleX, Clock, GitBranch, LoaderCircle, Plus, Timer, Trash2, TriangleAlert, X } from "lucide-react";
+
 import DashboardLayout from "./DashboardLayout";
+import { Badge, Card, EmptyState, Kpi, KpiRow, Loading } from "./dashboard/kit";
 import { getPipelines, getPipelineSummary, addPipeline, deletePipeline } from "../services/api";
-import { OrbitalLoader } from "./ui/orbital-loader";
 
-const triggerStyle = (t) => {
-    switch (t) {
-        case "push":     return { bg: "rgba(16,185,129,0.15)",  color: "#10B981" };
-        case "pr":       return { bg: "rgba(139,92,246,0.15)", color: "#8B5CF6" };
-        case "schedule": return { bg: "rgba(245,158,11,0.15)", color: "#F59E0B" };
-        case "manual":   return { bg: "rgba(59,130,246,0.15)", color: "#3B82F6" };
-        default:         return { bg: "var(--bg-elevated)",    color: "var(--text-secondary)" };
-    }
-};
-
-const renderStepIcon = (status) => {
-    switch (status) {
-        case "success":  return <CheckCircle2 size={18} color="#10B981" />;
-        case "failed":   return <XCircle size={18} color="#EF4444" />;
-        case "running":  return <Loader2 size={18} color="#3B82F6" style={{ animation: "spin 0.8s linear infinite" }} />;
-        default:         return <Circle size={18} color="var(--border)" strokeWidth={2} />;
-    }
-};
-
-const fmtDuration = (s) => {
-    if (!s) return "—";
-    const m = Math.floor(s / 60);
-    const sec = s % 60;
-    return `${m}m ${sec}s`;
-};
-
-const timeAgo = (ts) => {
-    if (!ts) return "—";
-    const normalized = typeof ts === "string" && !ts.endsWith("Z") && !ts.includes("+") ? ts + "Z" : ts;
-    const diff = Math.floor((Date.now() - new Date(normalized)) / 1000);
-    if (diff < 0) return "just now";
-    if (diff < 60) return `${diff}s ago`;
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    return `${Math.floor(diff / 86400)}d ago`;
-};
-
+const STATUS_TONE = { success: "up", failed: "down", running: "info", cancelled: "neutral" };
 const DEFAULT_STAGES = '[{"name":"Build","status":"success"},{"name":"Test","status":"success"},{"name":"Deploy","status":"success"}]';
 const EMPTY_FORM = { run_id: "", trigger: "push", commit_message: "", branch: "main", commit_hash: "", author: "", status: "success", duration_seconds: "", stages: DEFAULT_STAGES };
 
+function StepIcon({ status }) {
+    if (status === "success") return <CircleCheck size={16} className="pl-step--up" />;
+    if (status === "failed") return <CircleX size={16} className="pl-step--down" />;
+    if (status === "running") return <LoaderCircle size={16} className="pl-step--info kit-spin" />;
+    return <Circle size={16} className="kit-muted" />;
+}
+
+function fmtDuration(seconds) {
+    if (!seconds) return "—";
+    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+// The backend stores naive UTC timestamps; without the Z the browser would read them as local time.
+function timeAgo(ts) {
+    if (!ts) return "—";
+    const normalized = typeof ts === "string" && !ts.endsWith("Z") && !ts.includes("+") ? ts + "Z" : ts;
+    const diff = Math.floor((Date.now() - new Date(normalized)) / 1000);
+    if (diff < 60) return "just now";
+    if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
+    return `${Math.floor(diff / 86400)} d ago`;
+}
+
 export default function PipelinesPage() {
     const [pipelines, setPipelines] = useState([]);
-    const [summary, setSummary] = useState({ total: 0, success: 0, failed: 0, running: 0, success_rate: 0, avg_duration_seconds: 0 });
+    const [summary, setSummary] = useState({});
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
     const [form, setForm] = useState(EMPTY_FORM);
@@ -86,7 +74,7 @@ export default function PipelinesPage() {
                 stages,
                 duration_seconds: parseInt(form.duration_seconds, 10) || 0,
             });
-            setPipelines(prev => [res.data, ...prev]);
+            setPipelines((prev) => [res.data, ...prev]);
             setForm(EMPTY_FORM);
             setShowForm(false);
         } catch { }
@@ -97,191 +85,100 @@ export default function PipelinesPage() {
         setDeletingId(id);
         try {
             await deletePipeline(id);
-            setPipelines(prev => prev.filter(p => p.id !== id));
+            setPipelines((prev) => prev.filter((p) => p.id !== id));
         } catch { }
         finally { setDeletingId(null); }
     };
 
-    const kpiCards = [
-        { title: "Total Runs",    value: summary.total ?? 0,            color: "#10B981" },
-        { title: "Success Rate",  value: `${summary.success_rate ?? 0}%`, color: "#10B981" },
-        { title: "Failed",        value: summary.failed ?? 0,           color: "#EF4444" },
-        { title: "Avg Duration",  value: fmtDuration(summary.avg_duration_seconds), color: "#3B82F6" },
-    ];
+    const setField = (field) => (e) => setForm((p) => ({ ...p, [field]: e.target.value }));
 
     return (
-        <DashboardLayout pageTitle="CI/CD Pipelines" onRefresh={load}>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", margin: "0 0 1.5rem 0" }}>
-                Monitor build and deployment workflows
-            </p>
+        <DashboardLayout pageTitle="Pipelines" subtitle="Build and deployment workflow runs"
+                         onRefresh={load} refreshing={loading}
+                         actions={
+                             <button className={`btn ${showForm ? "btn--secondary" : "btn--primary"}`} onClick={() => setShowForm((v) => !v)}>
+                                 {showForm ? <X size={14} /> : <Plus size={14} />}
+                                 {showForm ? "Cancel" : "Log run"}
+                             </button>
+                         }>
+            <KpiRow>
+                <Kpi icon={GitBranch} label="Runs" value={summary.total ?? 0} note="All time" />
+                <Kpi icon={CircleCheck} label="Success rate" value={`${summary.success_rate ?? 0}%`} />
+                <Kpi icon={TriangleAlert} label="Failed" value={summary.failed ?? 0} tone={summary.failed ? "down" : undefined} />
+                <Kpi icon={Timer} label="Average duration" value={fmtDuration(summary.avg_duration_seconds)} />
+            </KpiRow>
 
-            {/* KPI Cards */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "1rem", marginBottom: "1.5rem" }}>
-                {kpiCards.map((card, i) => (
-                    <div key={i} className="surface" style={{ padding: "1.25rem", display: "flex", alignItems: "center", gap: "1rem" }}>
-                        <div style={{ padding: "0.625rem", borderRadius: 8, background: `${card.color}18` }}>
-                            <Activity size={20} color={card.color} />
-                        </div>
-                        <div>
-                            <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 500, marginBottom: "0.25rem" }}>{card.title}</div>
-                            <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "var(--text-primary)", fontFamily: "JetBrains Mono, monospace" }}>{card.value}</div>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {/* Actions row */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-                <button className="btn-ghost" onClick={load} disabled={loading} style={{ padding: "0.35rem 0.625rem" }}>
-                    <RefreshCw size={13} style={{ animation: loading ? "spin 0.8s linear infinite" : "none" }} />
-                    Refresh
-                </button>
-                <button
-                    onClick={() => setShowForm(v => !v)}
-                    style={{ display: "flex", alignItems: "center", gap: "0.375rem", padding: "0.45rem 0.875rem", borderRadius: 6, border: "1px solid rgba(34,197,94,0.3)", background: "rgba(34,197,94,0.1)", color: "#22c55e", fontSize: "0.8125rem", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}
-                >
-                    {showForm ? <X size={14} /> : <Plus size={14} />}
-                    {showForm ? "Cancel" : "Log Run"}
-                </button>
-            </div>
-
-            {/* Add form */}
             {showForm && (
-                <div className="surface" style={{ padding: "1.25rem", marginBottom: "1rem" }}>
-                    <form onSubmit={handleAdd} style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.75rem" }}>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Run ID *</label>
-                            <input className="input" value={form.run_id} onChange={e => setForm(p => ({ ...p, run_id: e.target.value }))} placeholder="run-4821" required />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Trigger</label>
-                            <select className="input" value={form.trigger} onChange={e => setForm(p => ({ ...p, trigger: e.target.value }))}>
-                                <option value="push">push</option>
-                                <option value="pr">PR</option>
-                                <option value="manual">manual</option>
-                                <option value="schedule">schedule</option>
+                <Card title="Log a run" icon={Plus}>
+                    <form onSubmit={handleAdd} className="kit-form">
+                        <label>Run ID<input className="input" value={form.run_id} onChange={setField("run_id")} placeholder="run-4821" required /></label>
+                        <label>Trigger
+                            <select className="input" value={form.trigger} onChange={setField("trigger")}>
+                                <option value="push">Push</option>
+                                <option value="pr">Pull request</option>
+                                <option value="manual">Manual</option>
+                                <option value="schedule">Schedule</option>
                             </select>
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Status</label>
-                            <select className="input" value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value }))}>
-                                <option value="success">success</option>
-                                <option value="failed">failed</option>
-                                <option value="running">running</option>
-                                <option value="cancelled">cancelled</option>
+                        </label>
+                        <label>Status
+                            <select className="input" value={form.status} onChange={setField("status")}>
+                                <option value="success">Success</option>
+                                <option value="failed">Failed</option>
+                                <option value="running">Running</option>
+                                <option value="cancelled">Cancelled</option>
                             </select>
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Commit Message</label>
-                            <input className="input" value={form.commit_message} onChange={e => setForm(p => ({ ...p, commit_message: e.target.value }))} placeholder="feat: add real-time metrics" />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Branch</label>
-                            <input className="input" value={form.branch} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))} placeholder="main" />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Author</label>
-                            <input className="input" value={form.author} onChange={e => setForm(p => ({ ...p, author: e.target.value }))} placeholder="Sarah Kim" />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Duration (seconds)</label>
-                            <input className="input" type="number" value={form.duration_seconds} onChange={e => setForm(p => ({ ...p, duration_seconds: e.target.value }))} placeholder="272" />
-                        </div>
-                        <div style={{ gridColumn: "span 2" }}>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Stages (JSON)</label>
-                            <input className="input" value={form.stages} onChange={e => setForm(p => ({ ...p, stages: e.target.value }))} placeholder='[{"name":"Build","status":"success"}]' />
-                        </div>
-                        <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "flex-end" }}>
-                            <button type="submit" disabled={saving} style={{ padding: "0.5rem 1.25rem", borderRadius: 6, border: "none", background: "#22c55e", color: "#000", fontWeight: 600, cursor: "pointer", fontSize: "0.8125rem", fontFamily: "inherit" }}>
-                                {saving ? "Saving..." : "Save Run"}
-                            </button>
-                        </div>
+                        </label>
+                        <label>Commit message<input className="input" value={form.commit_message} onChange={setField("commit_message")} placeholder="feat: add real-time metrics" /></label>
+                        <label>Branch<input className="input" value={form.branch} onChange={setField("branch")} placeholder="main" /></label>
+                        <label>Author<input className="input" value={form.author} onChange={setField("author")} placeholder="Sarah Kim" /></label>
+                        <label>Duration (seconds)<input className="input" type="number" value={form.duration_seconds} onChange={setField("duration_seconds")} placeholder="272" /></label>
+                        <label>Stages (JSON)<input className="input kit-mono" value={form.stages} onChange={setField("stages")} /></label>
+                        <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Saving…" : "Save run"}</button>
                     </form>
-                </div>
+                </Card>
             )}
 
-            {/* Pipeline list */}
-            {loading ? (
-                <div style={{ display: "flex", justifyContent: "center", padding: "3rem" }}>
-                    <OrbitalLoader message="Loading pipelines..." />
-                </div>
-            ) : pipelines.length === 0 ? (
-                <div className="surface" style={{ padding: "3rem", textAlign: "center", color: "var(--text-muted)", fontSize: "0.875rem" }}>
-                    No pipeline runs yet. Log one above.
-                </div>
-            ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                    {pipelines.map(pipeline => {
-                        const ts = triggerStyle(pipeline.trigger);
-                        const stages = Array.isArray(pipeline.stages) ? pipeline.stages : [];
-                        return (
-                            <div key={pipeline.id} className="surface" style={{ padding: "1.25rem", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
-                                {/* Left: Info */}
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
-                                        <span style={{ fontFamily: "JetBrains Mono, monospace", fontSize: "0.8125rem", color: "var(--text-muted)" }}>{pipeline.run_id}</span>
-                                        <span style={{ fontSize: "0.625rem", fontWeight: 700, padding: "0.15rem 0.4rem", borderRadius: 4, background: ts.bg, color: ts.color, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                                            {pipeline.trigger}
-                                        </span>
-                                    </div>
-                                    <h3 style={{ margin: "0 0 0.5rem 0", fontSize: "0.9375rem", fontWeight: 600, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                        {pipeline.commit_message || pipeline.run_id}
-                                    </h3>
-                                    <div style={{ display: "flex", alignItems: "center", gap: "1rem", fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
-                                        <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
-                                            <GitBranch size={14} />
-                                            <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{pipeline.branch}</span>
-                                            {pipeline.commit_hash && (
-                                                <>
-                                                    <span style={{ margin: "0 0.25rem", color: "var(--border)" }}>→</span>
-                                                    <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{pipeline.commit_hash.slice(0, 7)}</span>
-                                                </>
-                                            )}
+            <Card title="Recent runs" icon={GitBranch} meta={pipelines.length}>
+                {loading && pipelines.length === 0 ? (
+                    <Loading text="Loading pipelines…" />
+                ) : pipelines.length === 0 ? (
+                    <EmptyState icon={GitBranch} title="No pipeline runs yet" text="Log a run, or send one from your CI with the API." />
+                ) : (
+                    <ul className="kit-list">
+                        {pipelines.map((pipeline) => {
+                            const stages = Array.isArray(pipeline.stages) ? pipeline.stages : [];
+                            return (
+                                <li key={pipeline.id}>
+                                    <Badge tone={STATUS_TONE[pipeline.status] || "neutral"}>{pipeline.status}</Badge>
+                                    <div className="kit-list__main">
+                                        <div className="kit-list__title">{pipeline.commit_message || pipeline.run_id}</div>
+                                        <div className="kit-list__text">
+                                            <span className="kit-mono">{pipeline.run_id}</span> · {pipeline.trigger} · <span className="kit-mono">{pipeline.branch}</span>
+                                            {pipeline.commit_hash && <> · <span className="kit-mono">{pipeline.commit_hash.slice(0, 7)}</span></>}
+                                            {pipeline.author && <> · {pipeline.author}</>}
                                         </div>
-                                        {pipeline.author && <span>{pipeline.author}</span>}
                                     </div>
-                                </div>
-
-                                {/* Right: Steps + Time + Delete */}
-                                <div style={{ display: "flex", alignItems: "center", gap: "2rem", flexShrink: 0 }}>
                                     {stages.length > 0 && (
-                                        <div style={{ display: "flex", alignItems: "center" }}>
+                                        <ol className="pl-stages">
                                             {stages.map((step, idx) => (
-                                                <React.Fragment key={idx}>
-                                                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.375rem" }}>
-                                                        {renderStepIcon(step.status)}
-                                                        <span style={{ fontSize: "0.6875rem", color: step.status === "pending" || step.status === "skipped" ? "var(--text-muted)" : "var(--text-secondary)", fontWeight: 500 }}>
-                                                            {step.name}
-                                                        </span>
-                                                    </div>
-                                                    {idx < stages.length - 1 && (
-                                                        <div style={{ width: 28, height: 1, background: step.status === "success" ? "#10B981" : "var(--border)", margin: "0 6px 16px 6px" }} />
-                                                    )}
-                                                </React.Fragment>
+                                                <li key={idx} title={`${step.name}: ${step.status}`}><StepIcon status={step.status} />{step.name}</li>
                                             ))}
-                                        </div>
+                                        </ol>
                                     )}
-                                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.25rem", minWidth: 80 }}>
-                                        <div style={{ display: "flex", alignItems: "center", gap: "0.375rem", fontSize: "0.8125rem", fontFamily: "JetBrains Mono, monospace", color: "var(--text-primary)" }}>
-                                            <Clock size={13} color="var(--text-muted)" />
-                                            {fmtDuration(pipeline.duration_seconds)}
-                                        </div>
-                                        <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{timeAgo(pipeline.timestamp)}</div>
+                                    <div className="kit-list__side">
+                                        <span className="kit-inline kit-num"><Clock size={12} />{fmtDuration(pipeline.duration_seconds)}</span>
+                                        <span>{timeAgo(pipeline.timestamp)}</span>
+                                        <button className="btn btn--ghost btn--icon btn--sm" onClick={() => handleDelete(pipeline.id)}
+                                                disabled={deletingId === pipeline.id} aria-label={`Delete run ${pipeline.run_id}`}>
+                                            <Trash2 size={14} />
+                                        </button>
                                     </div>
-                                    <button
-                                        className="btn-ghost"
-                                        style={{ padding: "0.3rem 0.5rem", color: "#ef4444", borderColor: "rgba(239,68,68,0.2)" }}
-                                        onClick={() => handleDelete(pipeline.id)}
-                                        disabled={deletingId === pipeline.id}
-                                    >
-                                        <Trash2 size={13} />
-                                    </button>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </Card>
         </DashboardLayout>
     );
 }

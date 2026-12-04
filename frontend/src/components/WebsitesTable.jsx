@@ -1,8 +1,9 @@
 import React from "react";
 import { ExternalLinkIcon, TrashIcon } from "lucide-react";
 import { useToast } from "../hooks/use-toast";
+import { Badge } from "./dashboard/kit";
 
-const PILL = { Online: "up", Slow: "slow", Down: "down" };
+const TONE = { Online: "up", Slow: "warn", Down: "down" };
 const LABEL = { Online: "Up" };
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
@@ -20,7 +21,7 @@ export default function WebsitesTable({ websites, removeWebsite, isFiltered, isL
       <thead>
         <tr>
           <th>Status</th><th>Monitor</th><th>Uptime</th><th>Response</th><th>Check every</th>
-          <th><span className="sr-only">Actions</span></th>
+          <th className="kit-right"><span className="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
@@ -32,18 +33,21 @@ export default function WebsitesTable({ websites, removeWebsite, isFiltered, isL
           </tr>
         ) : websites.map((site) => (
           <tr key={site.id}>
-            <td><span className={`ov-pill ov-pill--${PILL[site.status] || "pending"}`}>{LABEL[site.status] || site.status}</span></td>
-            <td className="ov-site" title={site.url}>{toHost(site.url)}</td>
-            <td className="ov-num">{Number.isFinite(site.numericUptime) ? `${(site.numericUptime * 100).toFixed(1)}%` : "—"}</td>
-            <td className="ov-num">{site.numericResponseTime > 0 ? formatMs(site.numericResponseTime) : "—"}</td>
-            <td className="ov-num">{formatFrequency(site.frequency)}</td>
+            <td><Badge tone={TONE[site.status] || "neutral"}>{LABEL[site.status] || site.status}</Badge></td>
+            <td title={site.url}>
+              <span className="kit-strong">{toHost(site.url)}</span>
+              <span className="kit-sub">{site.url}</span>
+            </td>
+            <td className="kit-num">{Number.isFinite(site.numericUptime) ? `${(site.numericUptime * 100).toFixed(1)}%` : "—"}</td>
+            <td className="kit-num">{site.numericResponseTime > 0 ? formatMs(site.numericResponseTime) : "—"}</td>
+            <td className="kit-num">{formatFrequency(site.frequency)}</td>
             <td>
               <div className="ws-actions">
-                <a className="ws-icon" href={site.url} target="_blank" rel="noopener noreferrer"
+                <a className="btn btn--ghost btn--icon btn--sm" href={site.url} target="_blank" rel="noopener noreferrer"
                    aria-label={`Open ${toHost(site.url)}`} title="Open website">
                   <ExternalLinkIcon size={15} />
                 </a>
-                <button className="ws-delete" type="button" onClick={() => handleRemove(site)}
+                <button className="btn btn--danger btn--sm" type="button" onClick={() => handleRemove(site)}
                         aria-label={`Delete ${toHost(site.url)}`}>
                   <TrashIcon size={14} />
                   Delete

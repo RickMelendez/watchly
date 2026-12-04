@@ -1,49 +1,37 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Rocket, CheckCircle2, Clock, GitMerge, GitPullRequest, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { CircleCheck, Plus, Rocket, Timer, Trash2, TriangleAlert, X } from "lucide-react";
+
 import DashboardLayout from "./DashboardLayout";
+import { Badge, Card, EmptyState, Kpi, KpiRow, Loading } from "./dashboard/kit";
 import { getDeployments, getDeploymentSummary, addDeployment, deleteDeployment } from "../services/api";
-import { OrbitalLoader } from "./ui/orbital-loader";
 
-const statusStyle = (s) => {
-    switch (s) {
-        case "success":     return { bg: "rgba(16,185,129,1)",  color: "#fff" };
-        case "in_progress": return { bg: "rgba(245,158,11,1)",  color: "#fff" };
-        case "failed":      return { bg: "rgba(239,68,68,1)",   color: "#fff" };
-        default:            return { bg: "var(--bg-elevated)",  color: "var(--text-muted)", border: "1px solid var(--border)" };
-    }
+const STATUS = {
+    success: { tone: "up", label: "Success" },
+    in_progress: { tone: "warn", label: "In progress" },
+    failed: { tone: "down", label: "Failed" },
 };
+const ENV_TONE = { production: "up", staging: "info" };
+const EMPTY_FORM = { service: "", version: "", branch: "main", environment: "production", deployed_by: "", commit_hash: "", duration_seconds: "" };
 
-const envStyle = (env) => {
-    switch (env) {
-        case "production": return { bg: "rgba(16,185,129,0.1)",  color: "#10B981" };
-        case "staging":    return { bg: "rgba(59,130,246,0.1)",  color: "#3B82F6" };
-        default:           return { bg: "rgba(139,92,246,0.1)", color: "#8B5CF6" };
-    }
-};
+function fmtDuration(seconds) {
+    if (!seconds) return "—";
+    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
 
-const fmtDuration = (s) => {
-    if (!s) return "—";
-    const m = Math.floor(s / 60);
-    const sec = s % 60;
-    return `${m}m ${sec}s`;
-};
-
-const timeAgo = (ts) => {
+// The backend stores naive UTC timestamps; without the Z the browser would read them as local time.
+function timeAgo(ts) {
     if (!ts) return "—";
     const normalized = typeof ts === "string" && !ts.endsWith("Z") && !ts.includes("+") ? ts + "Z" : ts;
     const diff = Math.floor((Date.now() - new Date(normalized)) / 1000);
-    if (diff < 0) return "just now";
-    if (diff < 60) return `${diff}s ago`;
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    return `${Math.floor(diff / 86400)}d ago`;
-};
-
-const EMPTY_FORM = { service: "", version: "", branch: "main", environment: "production", deployed_by: "", commit_hash: "", duration_seconds: "" };
+    if (diff < 60) return "just now";
+    if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
+    return `${Math.floor(diff / 86400)} d ago`;
+}
 
 export default function DeploymentsPage() {
     const [deployments, setDeployments] = useState([]);
-    const [summary, setSummary] = useState({ total: 0, success: 0, failed: 0, in_progress: 0, avg_duration_seconds: 0 });
+    const [summary, setSummary] = useState({});
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
     const [form, setForm] = useState(EMPTY_FORM);
@@ -80,7 +68,7 @@ export default function DeploymentsPage() {
                 duration_seconds: parseInt(form.duration_seconds, 10) || 0,
                 status: "success",
             });
-            setDeployments(prev => [res.data, ...prev]);
+            setDeployments((prev) => [res.data, ...prev]);
             setForm(EMPTY_FORM);
             setShowForm(false);
         } catch { }
@@ -91,173 +79,92 @@ export default function DeploymentsPage() {
         setDeletingId(id);
         try {
             await deleteDeployment(id);
-            setDeployments(prev => prev.filter(d => d.id !== id));
+            setDeployments((prev) => prev.filter((d) => d.id !== id));
         } catch { }
         finally { setDeletingId(null); }
     };
 
+    const setField = (field) => (e) => setForm((p) => ({ ...p, [field]: e.target.value }));
     const successRate = summary.total > 0 ? ((summary.success / summary.total) * 100).toFixed(1) : "0.0";
 
-    const kpiCards = [
-        { title: "Total Deploys",   value: summary.total ?? 0,                  icon: Rocket,       color: "#10B981" },
-        { title: "Success Rate",    value: `${successRate}%`,                   icon: CheckCircle2, color: "#10B981" },
-        { title: "Avg Duration",    value: fmtDuration(summary.avg_duration_seconds), icon: Clock, color: "#3B82F6" },
-        { title: "Failed",          value: summary.failed ?? 0,                 icon: Rocket,       color: "#EF4444" },
-    ];
-
     return (
-        <DashboardLayout pageTitle="Deployments" onRefresh={load}>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", margin: "0 0 1.5rem 0" }}>
-                Track and manage service deployments across environments
-            </p>
+        <DashboardLayout pageTitle="Deployments" subtitle="Service releases across environments"
+                         onRefresh={load} refreshing={loading}
+                         actions={
+                             <button className={`btn ${showForm ? "btn--secondary" : "btn--primary"}`} onClick={() => setShowForm((v) => !v)}>
+                                 {showForm ? <X size={14} /> : <Plus size={14} />}
+                                 {showForm ? "Cancel" : "Log deployment"}
+                             </button>
+                         }>
+            <KpiRow>
+                <Kpi icon={Rocket} label="Deploys" value={summary.total ?? 0} note="All time" />
+                <Kpi icon={CircleCheck} label="Success rate" value={`${successRate}%`} />
+                <Kpi icon={Timer} label="Average duration" value={fmtDuration(summary.avg_duration_seconds)} />
+                <Kpi icon={TriangleAlert} label="Failed" value={summary.failed ?? 0} tone={summary.failed ? "down" : undefined} />
+            </KpiRow>
 
-            {/* KPI Cards */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "1rem", marginBottom: "1.5rem" }}>
-                {kpiCards.map((card, i) => {
-                    const Icon = card.icon;
-                    return (
-                        <div key={i} className="surface" style={{ padding: "1.25rem", display: "flex", alignItems: "center", gap: "1rem" }}>
-                            <div style={{ padding: "0.625rem", borderRadius: 8, background: `${card.color}18` }}>
-                                <Icon size={20} color={card.color} />
-                            </div>
-                            <div>
-                                <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 500, marginBottom: "0.25rem" }}>{card.title}</div>
-                                <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "var(--text-primary)", fontFamily: "JetBrains Mono, monospace" }}>{card.value}</div>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* Actions row */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-                <button className="btn-ghost" onClick={load} disabled={loading} style={{ padding: "0.35rem 0.625rem" }}>
-                    <RefreshCw size={13} style={{ animation: loading ? "spin 0.8s linear infinite" : "none" }} />
-                    Refresh
-                </button>
-                <button
-                    onClick={() => setShowForm(v => !v)}
-                    style={{ display: "flex", alignItems: "center", gap: "0.375rem", padding: "0.45rem 0.875rem", borderRadius: 6, border: "1px solid rgba(34,197,94,0.3)", background: "rgba(34,197,94,0.1)", color: "#22c55e", fontSize: "0.8125rem", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}
-                >
-                    {showForm ? <X size={14} /> : <Plus size={14} />}
-                    {showForm ? "Cancel" : "Log Deployment"}
-                </button>
-            </div>
-
-            {/* Add form */}
             {showForm && (
-                <div className="surface" style={{ padding: "1.25rem", marginBottom: "1rem" }}>
-                    <form onSubmit={handleAdd} style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.75rem" }}>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Service *</label>
-                            <input className="input" value={form.service} onChange={e => setForm(p => ({ ...p, service: e.target.value }))} placeholder="api-gateway" required />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Version *</label>
-                            <input className="input" value={form.version} onChange={e => setForm(p => ({ ...p, version: e.target.value }))} placeholder="v2.14.0" required />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Branch</label>
-                            <input className="input" value={form.branch} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))} placeholder="main" />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Environment</label>
-                            <select className="input" value={form.environment} onChange={e => setForm(p => ({ ...p, environment: e.target.value }))}>
-                                <option value="production">production</option>
-                                <option value="staging">staging</option>
-                                <option value="dev">dev</option>
+                <Card title="Log a deployment" icon={Plus}>
+                    <form onSubmit={handleAdd} className="kit-form">
+                        <label>Service<input className="input" value={form.service} onChange={setField("service")} placeholder="api-gateway" required /></label>
+                        <label>Version<input className="input" value={form.version} onChange={setField("version")} placeholder="v2.14.0" required /></label>
+                        <label>Branch<input className="input" value={form.branch} onChange={setField("branch")} placeholder="main" /></label>
+                        <label>Environment
+                            <select className="input" value={form.environment} onChange={setField("environment")}>
+                                <option value="production">Production</option>
+                                <option value="staging">Staging</option>
+                                <option value="dev">Dev</option>
                             </select>
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Deployed By</label>
-                            <input className="input" value={form.deployed_by} onChange={e => setForm(p => ({ ...p, deployed_by: e.target.value }))} placeholder="Your name" />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>Duration (seconds)</label>
-                            <input className="input" type="number" value={form.duration_seconds} onChange={e => setForm(p => ({ ...p, duration_seconds: e.target.value }))} placeholder="204" />
-                        </div>
-                        <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "flex-end" }}>
-                            <button type="submit" disabled={saving} style={{ padding: "0.5rem 1.25rem", borderRadius: 6, border: "none", background: "#22c55e", color: "#000", fontWeight: 600, cursor: "pointer", fontSize: "0.8125rem", fontFamily: "inherit" }}>
-                                {saving ? "Saving..." : "Save Deployment"}
-                            </button>
-                        </div>
+                        </label>
+                        <label>Deployed by<input className="input" value={form.deployed_by} onChange={setField("deployed_by")} placeholder="Your name" /></label>
+                        <label>Duration (seconds)<input className="input" type="number" value={form.duration_seconds} onChange={setField("duration_seconds")} placeholder="204" /></label>
+                        <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Saving…" : "Save deployment"}</button>
                     </form>
-                </div>
+                </Card>
             )}
 
-            {/* Table */}
-            <div className="surface" style={{ overflow: "hidden" }}>
-                <div style={{ padding: "1rem 1.5rem", borderBottom: "1px solid var(--border)" }}>
-                    <h3 style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 600 }}>Deployment History</h3>
-                </div>
-                {loading ? (
-                    <div style={{ display: "flex", justifyContent: "center", padding: "3rem" }}>
-                        <OrbitalLoader message="Loading deployments..." />
-                    </div>
+            <Card title="Deployment history" icon={Rocket} meta={deployments.length}>
+                {loading && deployments.length === 0 ? (
+                    <Loading text="Loading deployments…" />
                 ) : deployments.length === 0 ? (
-                    <div style={{ padding: "3rem", textAlign: "center", color: "var(--text-muted)", fontSize: "0.875rem" }}>
-                        No deployments yet. Log one above.
-                    </div>
+                    <EmptyState icon={Rocket} title="No deployments yet" text="Log a deployment, or send one from your CI with the API." />
                 ) : (
-                    <div style={{ overflowX: "auto" }}>
-                        <table className="data-table" style={{ minWidth: 900 }}>
+                    <div className="kit-table-wrap">
+                        <table>
                             <thead>
                                 <tr>
+                                    <th>Status</th>
                                     <th>Service</th>
                                     <th>Version</th>
-                                    <th>Branch</th>
                                     <th>Environment</th>
-                                    <th>Status</th>
                                     <th>Duration</th>
                                     <th>Deployed by</th>
-                                    <th style={{ textAlign: "right" }}>Time</th>
-                                    <th style={{ textAlign: "right" }}></th>
+                                    <th>When</th>
+                                    <th className="kit-right"><span className="sr-only">Actions</span></th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {deployments.map(d => {
-                                    const ss = statusStyle(d.status);
-                                    const es = envStyle(d.environment);
-                                    const isFeatureOrHotfix = d.branch && (d.branch.includes("hotfix") || d.branch.includes("feature"));
+                                {deployments.map((d) => {
+                                    const status = STATUS[d.status] || { tone: "neutral", label: d.status };
                                     return (
                                         <tr key={d.id}>
-                                            <td style={{ fontWeight: 500, fontFamily: "JetBrains Mono, monospace", color: "var(--text-primary)" }}>{d.service}</td>
-                                            <td style={{ fontFamily: "JetBrains Mono, monospace" }}>
+                                            <td><Badge tone={status.tone}>{status.label}</Badge></td>
+                                            <td>
+                                                <span className="kit-strong">{d.service}</span>
+                                                <span className="kit-sub kit-mono">{d.branch}</span>
+                                            </td>
+                                            <td className="kit-mono">
                                                 {d.version}
-                                                {d.commit_hash && <span style={{ color: "var(--text-muted)" }}> ~ {d.commit_hash.slice(0, 7)}</span>}
+                                                {d.commit_hash && <span className="kit-muted"> · {d.commit_hash.slice(0, 7)}</span>}
                                             </td>
-                                            <td>
-                                                <div style={{ display: "flex", alignItems: "center", gap: "0.375rem", fontFamily: "JetBrains Mono, monospace", color: "var(--text-secondary)" }}>
-                                                    {isFeatureOrHotfix ? <GitPullRequest size={13} /> : <GitMerge size={13} />}
-                                                    {d.branch}
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <span style={{ fontSize: "0.6875rem", fontWeight: 600, padding: "0.15rem 0.4rem", borderRadius: 4, background: es.bg, color: es.color, textTransform: "uppercase", letterSpacing: "0.05em", fontFamily: "JetBrains Mono, monospace" }}>
-                                                    {d.environment}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <span style={{ fontSize: "0.7rem", fontWeight: 600, padding: "0.2rem 0.5rem", borderRadius: 99, background: ss.bg, color: ss.color, border: ss.border, display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>
-                                                    {d.status === "success" && <CheckCircle2 size={10} />}
-                                                    {d.status.charAt(0).toUpperCase() + d.status.slice(1)}
-                                                </span>
-                                            </td>
-                                            <td style={{ fontFamily: "JetBrains Mono, monospace", color: "var(--text-secondary)" }}>
-                                                <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
-                                                    <Clock size={13} /> {fmtDuration(d.duration_seconds)}
-                                                </div>
-                                            </td>
-                                            <td style={{ color: "var(--text-secondary)", fontSize: "0.8125rem" }}>{d.deployed_by || "—"}</td>
-                                            <td style={{ textAlign: "right", color: "var(--text-muted)", fontSize: "0.8125rem", fontFamily: "JetBrains Mono, monospace" }}>{timeAgo(d.timestamp)}</td>
-                                            <td style={{ textAlign: "right" }}>
-                                                <button
-                                                    className="btn-ghost"
-                                                    style={{ padding: "0.3rem 0.5rem", color: "#ef4444", borderColor: "rgba(239,68,68,0.2)" }}
-                                                    onClick={() => handleDelete(d.id)}
-                                                    disabled={deletingId === d.id}
-                                                >
-                                                    <Trash2 size={13} />
+                                            <td><Badge tone={ENV_TONE[d.environment] || "neutral"}>{d.environment}</Badge></td>
+                                            <td className="kit-num">{fmtDuration(d.duration_seconds)}</td>
+                                            <td className="kit-muted">{d.deployed_by || "—"}</td>
+                                            <td className="kit-muted">{timeAgo(d.timestamp)}</td>
+                                            <td className="kit-right">
+                                                <button className="btn btn--ghost btn--icon btn--sm" onClick={() => handleDelete(d.id)}
+                                                        disabled={deletingId === d.id} aria-label={`Delete deployment of ${d.service}`}>
+                                                    <Trash2 size={14} />
                                                 </button>
                                             </td>
                                         </tr>
@@ -267,7 +174,7 @@ export default function DeploymentsPage() {
                         </table>
                     </div>
                 )}
-            </div>
+            </Card>
         </DashboardLayout>
     );
 }

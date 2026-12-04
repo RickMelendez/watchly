@@ -1,0 +1,21 @@
+/* Uptime page: the 90-day bars. Cards and badges come from dashboard/kit.css. */
+.kit-list > li.up-row { flex-direction: column; align-items: stretch; gap: 10px; padding: 16px 20px; }
+
+.up-row__head { display: flex; align-items: center; gap: 16px; }
+
+.up-stats { display: flex; gap: 28px; margin: 0; text-align: right; }
+.up-stats dt { font-size: 11px; color: var(--text-muted); }
+.up-stats dd { margin: 2px 0 0; font-size: 13px; color: var(--ink); }
+
+.up-bars { display: flex; gap: 2px; height: 28px; }
+.up-bars .up-bar { flex: 1; min-width: 2px; height: 100%; }
+
+.up-bar { display: inline-block; width: 8px; height: 8px; border-radius: 1px; background: var(--bg-elevated); }
+.up-bar--operational { background: var(--color-online); }
+.up-bar--degraded { background: var(--color-slow); }
+.up-bar--down { background: var(--color-down); }
+
+.up-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+
+.up-legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-muted); }
+.up-legend span { display: inline-flex; align-items: center; gap: 6px; }

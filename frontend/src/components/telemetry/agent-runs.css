@@ -1,33 +1,4 @@
-/* Agent runs page. Cards, KPIs, pills and tables come from overview.css; these are the page's own parts. */
-.ar-toolbar { margin-bottom: 16px; }
-
-.ar-incidents { margin-bottom: 16px; gap: 12px; }
-
-.ar-incident {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  padding-top: 12px;
-  border-top: 1px solid #ffe39a;
-}
-
-.ar-incident:first-of-type { padding-top: 0; border-top: none; }
-
-.ar-incident h2 { font-size: 18px; }
-
-.ar-incident__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.ar-incident__actions .ov-incident__btn { margin-top: 0; }
-
-.ar-kpi--small { font-size: 24px; line-height: 1.5; }
-
+/* Agent runs page parts. Cards, KPIs, badges and tables come from dashboard/kit.css. */
 .ar-legend {
   display: inline-flex;
   align-items: center;
@@ -41,8 +12,6 @@
   margin-left: 6px;
   border-radius: 2px;
 }
-
-.ar-models { padding: 20px; }
 
 .ar-models ul {
   list-style: none;
@@ -72,28 +41,6 @@
 
 .ar-error { color: var(--color-down); }
 
-.ar-table-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 20px 20px 4px;
-}
-
-.ar-table-head h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.ar-table-head span {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.ar-scroll { overflow-x: auto; }
-
 .ar-right { text-align: right !important; }
 
 .ar-warn { color: var(--color-slow) !important; }
@@ -108,13 +55,10 @@
 .ar-row:hover,
 .ar-row:focus-visible { background: var(--bg-elevated); outline: none; }
 
-.ar-waterfall {
-  margin-bottom: 16px;
-  padding: 20px;
-}
+.ar-error-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .ar-waterfall__meta {
-  margin: -4px 0 16px;
+  margin: 0;
   font-size: 13px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, TrashIcon } from "lucide-react";
+import { Activity, Globe, Plus, Timer, TrashIcon, TriangleAlert } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import DashboardLayout from "./DashboardLayout";
 import WebsitesTable from "./WebsitesTable";
+import { Card, Kpi, KpiRow } from "./dashboard/kit";
 import useWebsites from "../hooks/useWebsites";
 import api from "../services/api";
 import { fetchWebsiteMetrics, addWebsite as apiAddWebsite, deleteWebsite, deleteAllWebsites } from "../services/api";
@@ -150,59 +151,55 @@ export default function WebsiteMonitorUI() {
 
   return (
     <DashboardLayout pageTitle="Websites" alertCount={activeAlerts}>
-      <section className="ov-kpis">
-        <Kpi label="Monitors" value={websites.length}
-             hint={monitorsHint(websites.length, uptimes.length, downCount)} />
-        <Kpi label="Uptime" value={uptimePct === null ? "—" : `${uptimePct.toFixed(1)}%`}
-             tone={uptimePct !== null && uptimePct < 99 ? "down" : undefined} hint="Average of the last 10 checks" />
-        <Kpi label="Average response" value={responseTimes.length ? `${Math.round(average(responseTimes))} ms` : "—"}
-             hint="Across every monitor" />
-        <Kpi label="Open alerts" value={activeAlerts} tone={activeAlerts ? "down" : undefined}
-             hint={activeAlerts ? "Waiting to be resolved" : "None open"} />
-      </section>
+      <KpiRow>
+        <Kpi icon={Globe} label="Monitors" value={websites.length}
+             note={monitorsHint(websites.length, uptimes.length, downCount)} />
+        <Kpi icon={Activity} label="Uptime" value={uptimePct === null ? "—" : `${uptimePct.toFixed(1)}%`}
+             tone={uptimePct !== null && uptimePct < 99 ? "down" : undefined} note="Average of the last 10 checks" />
+        <Kpi icon={Timer} label="Average response" value={responseTimes.length ? `${Math.round(average(responseTimes))} ms` : "—"}
+             note="Across every monitor" />
+        <Kpi icon={TriangleAlert} label="Open alerts" value={activeAlerts} tone={activeAlerts ? "down" : undefined}
+             note={activeAlerts ? "Waiting to be resolved" : "None open"} />
+      </KpiRow>
 
-      <section className="ov-card ws-add">
-        <h2>Add a monitor</h2>
-        <form onSubmit={handleAddWebsite} className="ws-add__form">
-          <input
-            className="input"
-            type="url"
-            placeholder="https://example.com"
-            aria-label="Address to monitor"
-            value={url}
-            onChange={(e) => { setUrl(e.target.value); setFormError(""); setIsAtPlanLimit(false); }}
-            required
-          />
-          <select className="input ws-add__frequency" aria-label="Check every"
-                  value={selectedFrequency} onChange={(e) => setSelectedFrequency(Number(e.target.value))}>
-            {FREQUENCIES.map(([seconds, label]) => <option key={seconds} value={seconds}>Every {label}</option>)}
-          </select>
-          <button className="btn-accent" type="submit" disabled={loading}>
-            <Plus size={15} />
-            {loading ? "Adding…" : "Add monitor"}
-          </button>
-        </form>
-        {formError && (
-          <p className="ws-add__error" role="alert">
-            {formError}
-            {isAtPlanLimit && <> <Link to="/dashboard/billing">See your plan</Link></>}
-          </p>
-        )}
-      </section>
+      <Card title="Add a monitor" icon={Plus}>
+        <div>
+          <form onSubmit={handleAddWebsite} className="ws-add__form">
+            <input
+              className="input"
+              type="url"
+              placeholder="https://example.com"
+              aria-label="Address to monitor"
+              value={url}
+              onChange={(e) => { setUrl(e.target.value); setFormError(""); setIsAtPlanLimit(false); }}
+              required
+            />
+            <select className="input ws-add__frequency" aria-label="Check every"
+                    value={selectedFrequency} onChange={(e) => setSelectedFrequency(Number(e.target.value))}>
+              {FREQUENCIES.map(([seconds, label]) => <option key={seconds} value={seconds}>Every {label}</option>)}
+            </select>
+            <button className="btn btn--primary" type="submit" disabled={loading}>
+              <Plus size={15} />
+              {loading ? "Adding…" : "Add monitor"}
+            </button>
+          </form>
+          {formError && (
+            <p className="ws-add__error" role="alert">
+              {formError}
+              {isAtPlanLimit && <> <Link to="/dashboard/billing">See your plan</Link></>}
+            </p>
+          )}
+        </div>
+      </Card>
 
-      <section className="ov-card ov-table">
-        <div className="ws-table-head">
-          <h2>Monitors</h2>
-          <div className="ws-table-head__side">
-            <span>{query ? `${shownWebsites.length} of ${websites.length}` : `${websites.length} total`}</span>
-            {websites.length > 0 && !isConfirmingDeleteAll && (
-              <button className="ws-delete" type="button" onClick={() => setIsConfirmingDeleteAll(true)}>
+      <Card title="Monitors" icon={Globe}
+            meta={query ? `${shownWebsites.length} of ${websites.length}` : websites.length}
+            actions={websites.length > 0 && !isConfirmingDeleteAll && (
+              <button className="btn btn--danger btn--sm" type="button" onClick={() => setIsConfirmingDeleteAll(true)}>
                 <TrashIcon size={14} />
                 Delete all
               </button>
-            )}
-          </div>
-        </div>
+            )}>
         {isConfirmingDeleteAll && (
           <div className="ws-confirm" role="alertdialog" aria-label="Delete every monitor">
             <p>
@@ -210,20 +207,20 @@ export default function WebsiteMonitorUI() {
               emails stop. This can’t be undone.
             </p>
             <div className="ws-confirm__actions">
-              <button className="btn-ghost" type="button" onClick={() => setIsConfirmingDeleteAll(false)} disabled={isDeletingAll}>
+              <button className="btn btn--secondary" type="button" onClick={() => setIsConfirmingDeleteAll(false)} disabled={isDeletingAll}>
                 Cancel
               </button>
-              <button className="ws-confirm__delete" type="button" onClick={handleDeleteAll} disabled={isDeletingAll}>
+              <button className="btn btn--danger-solid" type="button" onClick={handleDeleteAll} disabled={isDeletingAll}>
                 {isDeletingAll ? "Deleting…" : `Delete ${countMonitors(websites.length)}`}
               </button>
             </div>
           </div>
         )}
         {deleteError && <p className="ws-add__error ws-delete-error" role="alert">{deleteError}</p>}
-        <div className="ws-scroll">
+        <div className="kit-table-wrap">
           <WebsitesTable websites={shownWebsites} removeWebsite={removeWebsite} isFiltered={Boolean(query)} isLoading={initialLoading} />
         </div>
-      </section>
+      </Card>
     </DashboardLayout>
   );
 }
@@ -241,14 +238,4 @@ function monitorsHint(total, checked, down) {
   if (!total) return "Add your first monitor";
   if (!checked) return "Checking…";
   return down ? `${down} down right now` : "All responding";
-}
-
-function Kpi({ label, value, hint, tone }) {
-  return (
-    <div className="ov-card ov-kpi">
-      <div className="ov-kpi__label">{label}</div>
-      <div className={`ov-kpi__value${tone ? ` ov-kpi__value--${tone}` : ""}`}>{value}</div>
-      <div className="ov-kpi__hint">{hint}</div>
-    </div>
-  );
 }

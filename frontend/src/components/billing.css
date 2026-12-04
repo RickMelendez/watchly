@@ -1,7 +1,22 @@
-/* Billing page. Cards, KPI text and the banner come from overview.css. */
-.billing {
-  max-width: 720px;
-  padding: 24px;
+/* Billing page. The card and buttons come from dashboard/kit.css. */
+.billing { max-width: 720px; }
+
+.billing__name {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.billing__usage-text { margin-top: 4px; font-size: 13px; }
+
+.billing__banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--accent-dim);
+  border-radius: 8px;
 }
 
 .billing__plan {
@@ -15,14 +30,6 @@
   display: flex;
   gap: 8px;
   flex-shrink: 0;
-}
-
-.billing__btn {
-  height: 40px;
-  padding: 0 18px;
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
 }
 
 .billing__usage {
@@ -46,15 +53,6 @@
   margin: 16px 0 0;
   font-size: 13px;
   color: var(--text-secondary);
-}
-
-.billing__error {
-  margin: 0 0 16px;
-  padding: 10px 16px;
-  font-size: 13px;
-  color: var(--color-down);
-  background: rgba(214, 69, 69, 0.08);
-  border-radius: 8px;
 }
 
 @media (max-width: 600px) {

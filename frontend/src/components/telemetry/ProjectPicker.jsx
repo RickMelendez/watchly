@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, KeyRound, Plus } from "lucide-react";
 import { API_BASE_URL, createProject, getProjects, rotateProjectKey } from "../../services/api";
+import { Badge } from "../dashboard/kit";
 
 const SELECTED_KEY = "watchly.project";
 const STATE_LABEL = {
-  never_received: { text: "No data received yet", color: "#888" },
-  receiving: { text: "Receiving data", color: "#22c55e" },
-  idle: { text: "No data in the last 5 min", color: "#F59E0B" },
+  never_received: { text: "No data received yet", tone: "neutral" },
+  receiving: { text: "Receiving data", tone: "up" },
+  idle: { text: "No data in the last 5 min", tone: "warn" },
 };
 
 function readSelected() {
@@ -91,9 +92,9 @@ export default function ProjectPicker({ onChange }) {
   const state = current ? STATE_LABEL[current.state] : null;
 
   return (
-    <div className="surface" style={{ padding: "1rem 1.25rem", marginBottom: "1.5rem" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem" }}>
-        <label style={{ fontSize: "0.75rem", color: "var(--text-muted)" }} htmlFor="project-select">Project</label>
+    <div className="tr-picker">
+      <div className="tr-picker__row">
+        <label className="kit-muted" htmlFor="project-select">Project</label>
         <select
           id="project-select"
           value={selected || ""}
@@ -107,22 +108,19 @@ export default function ProjectPicker({ onChange }) {
           ))}
         </select>
         {state && (
-          <span style={{ fontSize: "0.75rem", color: state.color, display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ width: 7, height: 7, borderRadius: "50%", background: state.color }} />
-            {state.text}
-          </span>
+          <Badge tone={state.tone}>{state.text}</Badge>
         )}
         {current && (
-          <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", fontFamily: "JetBrains Mono, monospace" }}>
+          <span className="kit-mono kit-muted">
             key {current.key_prefix}…
           </span>
         )}
         {current && (
-          <button className="btn-ghost" onClick={handleRotate} style={{ padding: "0.3rem 0.6rem" }}>
+          <button className="btn btn--secondary btn--sm" onClick={handleRotate}>
             <KeyRound size={13} /> New key
           </button>
         )}
-        <form onSubmit={handleCreate} style={{ marginLeft: "auto", display: "flex", gap: "0.5rem" }}>
+        <form onSubmit={handleCreate} className="tr-picker__create">
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -131,12 +129,12 @@ export default function ProjectPicker({ onChange }) {
             style={selectStyle}
             aria-label="New project name"
           />
-          <button className="btn-ghost" type="submit" disabled={!newName.trim()} style={{ padding: "0.3rem 0.6rem" }}>
+          <button className="btn btn--secondary btn--sm" type="submit" disabled={!newName.trim()}>
             <Plus size={13} /> Create
           </button>
         </form>
       </div>
-      {error && <div style={{ color: "#ef4444", fontSize: "0.8rem", marginTop: "0.5rem" }}>{error}</div>}
+      {error && <p className="kit-error tr-picker__error">{error}</p>}
       {freshKey && <KeyNotice notice={freshKey} onClose={() => setFreshKey(null)} />}
     </div>
   );
@@ -151,28 +149,30 @@ function KeyNotice({ notice, onClose }) {
     "OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production",
   ].join("\n");
   return (
-    <div style={{ marginTop: "1rem", borderTop: "1px solid var(--border)", paddingTop: "1rem" }}>
-      <div style={{ fontSize: "0.8125rem", color: "var(--text-primary)", marginBottom: "0.5rem" }}>
+    <div className="tr-key">
+      <div className="tr-key__text">
         Ingest key for <strong>{notice.name}</strong>. Copy it now: Watchly stores only its hash and cannot show it again.
       </div>
-      <pre style={{ margin: 0, padding: "0.75rem", background: "var(--bg-elevated)", fontSize: "0.75rem", overflowX: "auto" }}>
+      <pre className="tr-key__snippet">
         {snippet}
       </pre>
-      <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
-        <button className="btn-ghost" onClick={() => navigator.clipboard?.writeText(snippet)} style={{ padding: "0.3rem 0.6rem" }}>
+      <div className="tr-key__actions">
+        <button className="btn btn--secondary btn--sm" onClick={() => navigator.clipboard?.writeText(snippet)}>
           <Copy size={13} /> Copy settings
         </button>
-        <button className="btn-ghost" onClick={onClose} style={{ padding: "0.3rem 0.6rem" }}>I saved it</button>
+        <button className="btn btn--primary btn--sm" onClick={onClose}>I saved it</button>
       </div>
     </div>
   );
 }
 
 export const selectStyle = {
-  background: "var(--bg-elevated)",
-  color: "var(--text-primary)",
+  height: 32,
+  padding: "0 10px",
+  font: "inherit",
+  fontSize: 13,
+  color: "var(--ink)",
+  background: "#fff",
   border: "1px solid var(--border)",
-  borderRadius: 6,
-  padding: "0.35rem 0.5rem",
-  fontSize: "0.8125rem",
+  borderRadius: 8,
 };

@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import DashboardLayout from "./DashboardLayout";
+import { Badge, Card } from "./dashboard/kit";
 import { getBillingPlan, openBillingPortal } from "../services/api";
-import "./overview.css";
 import "./billing.css";
 
 const PLAN_NAMES = { free: "Free", starter: "Starter", pro: "Pro", business: "Business" };
@@ -57,48 +57,50 @@ export default function BillingPage() {
   const isWaitingForPayment = cameFromCheckout && plan?.plan === "free";
 
   return (
-    <DashboardLayout pageTitle="Billing">
+    <DashboardLayout pageTitle="Billing" subtitle="Your plan, monitor usage and invoices">
       {cameFromCheckout && (
-        <p className="ov-banner" role="status">
+        <p className="billing__banner" role="status">
           {isWaitingForPayment
             ? "Thanks. Stripe is confirming your payment; your plan updates here in a few seconds."
             : "Thanks. Your plan is active."}
         </p>
       )}
-      {error && <p className="billing__error" role="alert">{error}</p>}
+      {error && <p className="kit-error" role="alert">{error}</p>}
 
       {plan && (
-        <section className="ov-card billing">
-          <div className="billing__plan">
-            <div>
-              <div className="ov-kpi__label">Current plan</div>
-              <div className="ov-kpi__value">{PLAN_NAMES[plan.plan] || plan.plan}</div>
-              <div className="ov-kpi__hint">{usageText(plan)}</div>
+        <Card title="Current plan" className="billing"
+              actions={<Badge tone={plan.plan === "free" ? "neutral" : "up"}>{plan.plan === "free" ? "Free" : "Active"}</Badge>}>
+          <div>
+            <div className="billing__plan">
+              <div>
+                <div className="billing__name">{PLAN_NAMES[plan.plan] || plan.plan}</div>
+                <div className="kit-muted billing__usage-text">{usageText(plan)}</div>
+              </div>
+              <div className="billing__actions">
+                {plan.can_manage_billing && (
+                  <button type="button" className="btn btn--secondary" onClick={handleManageBilling} disabled={isOpeningPortal}>
+                    {isOpeningPortal ? "Opening…" : "Manage billing"}
+                  </button>
+                )}
+                {plan.plan !== "business" && (
+                  <Link className="btn btn--primary" to="/pricing">
+                    {plan.plan === "free" ? "Upgrade" : "Change plan"}
+                  </Link>
+                )}
+              </div>
             </div>
-            <div className="billing__actions">
-              {plan.can_manage_billing && (
-                <button type="button" className="btn-ghost billing__btn" onClick={handleManageBilling} disabled={isOpeningPortal}>
-                  {isOpeningPortal ? "Opening…" : "Manage billing"}
-                </button>
-              )}
-              {plan.plan !== "business" && (
-                <Link className="btn-accent billing__btn" to="/pricing">
-                  {plan.plan === "free" ? "Upgrade" : "Change plan"}
-                </Link>
-              )}
-            </div>
+            {plan.monitor_limit !== null && <Usage used={plan.monitors_used} limit={plan.monitor_limit} />}
+            {plan.monitor_limit !== null && plan.monitors_used > plan.monitor_limit && (
+              <p className="billing__note">
+                You have more monitors than this plan includes. They all keep running; to add a new one, remove
+                some or upgrade.
+              </p>
+            )}
+            {plan.can_manage_billing && (
+              <p className="billing__note">Change your card, download invoices or cancel from <strong>Manage billing</strong>.</p>
+            )}
           </div>
-          {plan.monitor_limit !== null && <Usage used={plan.monitors_used} limit={plan.monitor_limit} />}
-          {plan.monitor_limit !== null && plan.monitors_used > plan.monitor_limit && (
-            <p className="billing__note">
-              You have more monitors than this plan includes. They all keep running; to add a new one, remove
-              some or upgrade.
-            </p>
-          )}
-          {plan.can_manage_billing && (
-            <p className="billing__note">Change your card, download invoices or cancel from <strong>Manage billing</strong>.</p>
-          )}
-        </section>
+        </Card>
       )}
     </DashboardLayout>
   );

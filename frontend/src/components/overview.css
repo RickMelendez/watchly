@@ -1,100 +1,13 @@
-/* Overview page, after the Figma "Dashboard" frame. Tokens come from index.css. */
-.ov-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.ov-message {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 24px;
-  color: var(--text-secondary);
-}
-
-.ov-message p { margin: 0; }
-
-.ov-banner {
-  margin-bottom: 16px;
-  padding: 10px 16px;
-  font-size: 13px;
-  color: var(--ink);
-  background: var(--accent-dim);
-  border-radius: 8px;
-}
-
-.ov-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.ov-kpi { padding: 20px; }
-
-.ov-kpi__label {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.ov-kpi__value {
-  margin: 6px 0 4px;
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.ov-kpi__value--down { color: var(--color-down); }
-
-.ov-kpi__hint {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.ov-row {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.ov-card__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.ov-card__head h2,
-.ov-incident h2,
-.ov-calm h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-
-.ov-card__head span {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.ov-chart { padding: 20px; }
-
+/* Overview pieces the shared kit (dashboard/kit.css) does not cover. */
 .ov-chart__body { height: 240px; }
+
+.ov-chart__note { font-size: 12px; }
 
 .ov-empty {
   margin: 0;
   padding: 24px 0;
   text-align: center;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -105,166 +18,61 @@
   justify-content: center;
 }
 
-.ov-incident,
-.ov-calm {
+.ov-incident {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding: 20px;
 }
 
-.ov-incident {
-  background: var(--accent-dim);
-  border-color: #ffe39a;
-}
-
-.ov-incident h2,
-.ov-calm h2 { font-size: 20px; letter-spacing: -0.02em; }
-
-.ov-incident p,
-.ov-calm p {
+.ov-incident h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.ov-incident p {
+  margin: 0;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--text-secondary);
 }
 
 .ov-incident ul {
   list-style: none;
-  margin: 8px 0;
+  width: 100%;
+  margin: 4px 0 8px;
   padding: 0;
   font-size: 13px;
   color: var(--ink);
 }
 
-.ov-incident li { padding: 3px 0; }
+.ov-incident li { padding: 6px 0; border-top: 1px solid var(--border); }
 
 .ov-incident li span {
   display: inline-block;
-  min-width: 64px;
+  min-width: 56px;
   margin-right: 8px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.ov-incident__btn {
-  margin-top: auto;
-  height: 40px;
-  padding: 0 18px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-  background: #fff;
-  border: 1.5px solid var(--ink);
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-
-.ov-incident__btn:hover { background: var(--bg-elevated); }
-
-.ov-calm .btn-accent { margin-top: auto; height: 40px; padding: 0 18px; }
-
-.ov-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: 999px;
-}
-
-.ov-pill--up { color: var(--color-online); background: rgba(31, 157, 85, 0.1); }
-.ov-pill--down { color: var(--color-down); background: rgba(214, 69, 69, 0.1); }
-.ov-pill--slow { color: var(--color-slow); background: rgba(224, 138, 0, 0.12); }
-.ov-pill--pending { color: var(--color-unknown); background: var(--bg-elevated); }
-
-.ov-table { overflow: hidden; }
-
-.ov-table table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.ov-table th {
-  padding: 12px 20px;
-  text-align: left;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-muted);
-  border-bottom: 1px solid var(--border);
-}
-
-.ov-table td {
-  padding: 14px 20px;
-  font-size: 14px;
-  color: var(--ink);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.ov-table tr:last-child td { border-bottom: none; }
-
-.ov-site { font-weight: 500; }
-
-.ov-url {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.ov-num { font-variant-numeric: tabular-nums; }
-
-@media (max-width: 1100px) {
-  .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ov-row { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* Last 24 hours: one bar per half hour, as in the Figma table. */
+/* Last 24 hours: one bar per half hour, 4×20 as in the Figma table. */
 .ov-history {
   display: flex;
   gap: 2px;
-  height: 18px;
-  min-width: 200px;
+  height: 20px;
 }
 
 .ov-history__bar {
-  flex: 1;
-  min-width: 2px;
+  width: 4px;
+  flex-shrink: 0;
   background: var(--bg-elevated);
   border-radius: 1px;
 }
 
 .ov-history__bar--up { background: var(--color-online); }
-
 .ov-history__bar--slow { background: var(--color-slow); }
-
 .ov-history__bar--down { background: var(--color-down); }
-
-.ov-table__more {
-  display: block;
-  padding: 14px 20px 18px;
-  font: inherit;
-  font-size: 14px;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  background: none;
-  border: 0;
-  border-top: 1px solid var(--border-subtle);
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* Figma pills lead with a dot in the status colour. */
-.ov-pill { gap: 6px; font-size: 13px; font-weight: 500; }
-
-.ov-pill::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}

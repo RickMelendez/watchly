@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { Bot, ChartColumn, Cpu, Timer, TriangleAlert, Waypoints } from "lucide-react";
+
 import DashboardLayout from "../DashboardLayout";
+import { Badge, Card, Kpi, KpiRow, Loading } from "../dashboard/kit";
 import ProjectPicker, { selectStyle } from "./ProjectPicker";
 import { getAgentRunSummary, getAgentRuns, getTrace, resolveAgentIncident } from "../../services/api";
 import "../overview.css";
 import "./agent-runs.css";
+import "./telemetry.css";
 
 const REFRESH_MS = 15000;
 const DAY_MINUTES = 1440;
@@ -80,10 +84,11 @@ export default function AgentRunsPage() {
 
   const incidents = summary?.incidents || [];
   return (
-    <DashboardLayout pageTitle="Agent runs" subtitle="Runs, model calls and failures of your AI agents">
+    <DashboardLayout pageTitle="Agent runs" subtitle="Runs, model calls and failures of your AI agents"
+                     onRefresh={project ? load : undefined}>
       <ProjectPicker onChange={setProject} />
       {project && (
-        <div className="ar-toolbar">
+        <div className="tr-filters">
           <select style={selectStyle} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label="Time range">
             {WINDOWS.map((w) => <option key={w.minutes} value={w.minutes}>Last {w.label}</option>)}
           </select>
@@ -91,15 +96,15 @@ export default function AgentRunsPage() {
       )}
 
       {project && loadError && (
-        <div className="ov-card ov-message" role="alert">
-          <p>{summary ? `Showing the last data loaded. ${loadError}` : loadError}</p>
-          <button className="btn-ghost" onClick={load}>Try again</button>
+        <div className="kit-error ar-error-row" role="alert">
+          <span>{summary ? `Showing the last data loaded. ${loadError}` : loadError}</span>
+          <button className="btn btn--secondary btn--sm" onClick={load}>Try again</button>
         </div>
       )}
 
       {incidents.length > 0 && <Incidents incidents={incidents} onOpen={openRun} onResolve={resolve} />}
 
-      {project && !summary && !loadError && <div className="ov-card ov-message"><p>Loading agent runs…</p></div>}
+      {project && !summary && !loadError && <Card><Loading text="Loading agent runs…" /></Card>}
       {summary && <Overview summary={summary} minutes={minutes} />}
       {!project && <Overview summary={EMPTY_SUMMARY} minutes={minutes} />}
 
@@ -113,24 +118,26 @@ export default function AgentRunsPage() {
 
 function Incidents({ incidents, onOpen, onResolve }) {
   return (
-    <section className="ov-card ov-incident ar-incidents" aria-label="Open agent incidents">
-      <span className="ov-pill ov-pill--down">{incidents.length === 1 ? "Agent failing" : `${incidents.length} agents failing`}</span>
-      {incidents.map((incident) => (
-        <div key={incident.id} className="ar-incident">
-          <div>
-            <h2>{incident.agent}</h2>
-            <p>
-              {incident.failures} failed run{incident.failures === 1 ? "" : "s"} since {fmtTime(incident.opened_at)}
-              {incident.error_type && ` · ${incident.error_type}`}
-            </p>
-          </div>
-          <div className="ar-incident__actions">
-            <button className="ov-incident__btn" onClick={() => onOpen(incident.last_trace_id)}>Open last run</button>
-            <button className="btn-ghost" onClick={() => onResolve(incident)}>Mark resolved</button>
-          </div>
-        </div>
-      ))}
-    </section>
+    <Card title="Open agent incidents" icon={TriangleAlert}
+          actions={<Badge tone="down">{incidents.length === 1 ? "Agent failing" : `${incidents.length} agents failing`}</Badge>}>
+      <ul className="kit-list" aria-label="Open agent incidents">
+        {incidents.map((incident) => (
+          <li key={incident.id}>
+            <div className="kit-list__main">
+              <div className="kit-list__title">{incident.agent}</div>
+              <div className="kit-list__text">
+                {incident.failures} failed run{incident.failures === 1 ? "" : "s"} since {fmtTime(incident.opened_at)}
+                {incident.error_type && ` · ${incident.error_type}`}
+              </div>
+            </div>
+            <div className="kit-list__side">
+              <button className="btn btn--secondary btn--sm" onClick={() => onOpen(incident.last_trace_id)}>Open last run</button>
+              <button className="btn btn--ghost btn--sm" onClick={() => onResolve(incident)}>Mark resolved</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -139,21 +146,18 @@ function Overview({ summary, minutes }) {
   const hasRuns = totals.runs > 0;
   return (
     <>
-      <section className="ov-kpis">
-        <Kpi label="Runs" value={totals.runs.toLocaleString()} hint={hasRuns ? `${totals.failed} failed` : "None in this range"} />
-        <Kpi label="Failure rate" value={totals.failure_rate == null ? "—" : `${totals.failure_rate}%`}
-             hint={hasRuns ? "Runs that ended in error" : "No runs yet"} tone={totals.failed ? "down" : null} />
-        <Kpi label="p95 duration" value={fmtMs(totals.p95_ms)} hint={hasRuns ? `Median ${fmtMs(totals.p50_ms)}` : "No runs yet"} />
-        <Kpi label="Tokens in / out" value={fmtTokens(totals.input_tokens, totals.output_tokens)}
-             hint={`${totals.model_calls.toLocaleString()} model call${totals.model_calls === 1 ? "" : "s"}`} small />
-      </section>
+      <KpiRow>
+        <Kpi icon={Bot} label="Runs" value={totals.runs.toLocaleString()} note={hasRuns ? `${totals.failed} failed` : "None in this range"} />
+        <Kpi icon={TriangleAlert} label="Failure rate" value={totals.failure_rate == null ? "—" : `${totals.failure_rate}%`}
+             note={hasRuns ? "Runs that ended in error" : "No runs yet"} tone={totals.failed ? "down" : undefined} />
+        <Kpi icon={Timer} label="p95 duration" value={fmtMs(totals.p95_ms)} note={hasRuns ? `Median ${fmtMs(totals.p50_ms)}` : "No runs yet"} />
+        <Kpi icon={Cpu} label="Tokens in / out" value={fmtTokens(totals.input_tokens, totals.output_tokens)}
+             note={`${totals.model_calls.toLocaleString()} model call${totals.model_calls === 1 ? "" : "s"}`} />
+      </KpiRow>
 
-      <section className="ov-row">
-        <div className="ov-card ov-chart">
-          <div className="ov-card__head">
-            <h2>Runs over time</h2>
-            <span className="ar-legend"><i style={{ background: INK }} />Succeeded <i style={{ background: ERROR_COLOR }} />Failed</span>
-          </div>
+      <div className="kit-grid-2">
+        <Card title="Runs over time" icon={ChartColumn}
+              actions={<span className="ar-legend"><i style={{ background: INK }} />Succeeded <i style={{ background: ERROR_COLOR }} />Failed</span>}>
           <div className="ov-chart__body">
             {!hasRuns ? <p className="ov-empty">The chart fills in after your agent's first run.</p> : (
               <ResponsiveContainer width="100%" height="100%">
@@ -171,10 +175,10 @@ function Overview({ summary, minutes }) {
               </ResponsiveContainer>
             )}
           </div>
-        </div>
+        </Card>
 
-        <div className="ov-card ar-models">
-          <div className="ov-card__head"><h2>Models</h2><span>Calls in this range</span></div>
+        <Card title="Models" icon={Cpu} className="ar-models"
+              actions={<span className="kit-muted ov-chart__note">Calls in this range</span>}>
           {models.length === 0 ? <p className="ov-empty">No model calls yet.</p> : (
             <ul>
               {models.map((m) => (
@@ -189,20 +193,17 @@ function Overview({ summary, minutes }) {
               ))}
             </ul>
           )}
-        </div>
-      </section>
+        </Card>
+      </div>
     </>
   );
 }
 
 function RunsTable({ runs, total, onOpen, emptyText = "No agent runs in this range." }) {
   return (
-    <section className="ov-card ov-table">
-      <div className="ar-table-head">
-        <h2>Runs</h2>
-        <span>{total > runs.length ? `Latest ${runs.length} of ${total.toLocaleString()}` : "Select a run to see each step"}</span>
-      </div>
-      <div className="ar-scroll">
+    <Card title="Runs" icon={Bot} meta={total.toLocaleString()}
+          actions={<span className="kit-muted ov-chart__note">{total > runs.length ? `Latest ${runs.length} of ${total.toLocaleString()}` : "Select a run to see each step"}</span>}>
+      <div className="kit-table-wrap">
         <table>
           <thead>
             <tr>
@@ -218,23 +219,23 @@ function RunsTable({ runs, total, onOpen, emptyText = "No agent runs in this ran
               <tr key={run.trace_id} className="ar-row" tabIndex={0} onClick={() => onOpen(run.trace_id)}
                   onKeyDown={(e) => e.key === "Enter" && onOpen(run.trace_id)}>
                 <td>
-                  <span className={`ov-pill ov-pill--${run.status === "error" ? "down" : "up"}`}>{run.status === "error" ? "Failed" : "Ok"}</span>
+                  <Badge tone={run.status === "error" ? "down" : "up"}>{run.status === "error" ? "Failed" : "Ok"}</Badge>
                   {run.status === "error" && run.error_type && <div className="ar-sub">{run.error_type}</div>}
                 </td>
-                <td className="ov-site">{run.agent_id || run.name}</td>
-                <td className="ov-num">{fmtTime(run.start_time)}</td>
-                <td className="ov-num ar-right">{fmtMs(run.duration_ms)}</td>
-                <td className="ov-num ar-right">{run.llm_calls}</td>
-                <td className="ov-num ar-right">{run.tool_calls}</td>
-                <td className={`ov-num ar-right${run.retries ? " ar-warn" : ""}`}>{run.retries}</td>
-                <td className="ov-num ar-right">{fmtTokens(run.input_tokens, run.output_tokens)}</td>
+                <td className="kit-strong">{run.agent_id || run.name}</td>
+                <td className="kit-num">{fmtTime(run.start_time)}</td>
+                <td className="kit-num ar-right">{fmtMs(run.duration_ms)}</td>
+                <td className="kit-num ar-right">{run.llm_calls}</td>
+                <td className="kit-num ar-right">{run.tool_calls}</td>
+                <td className={`kit-num ar-right${run.retries ? " ar-warn" : ""}`}>{run.retries}</td>
+                <td className="kit-num ar-right">{fmtTokens(run.input_tokens, run.output_tokens)}</td>
                 <td className="ar-sub">{run.models.join(", ") || "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -251,11 +252,11 @@ function Waterfall({ trace, onClose }) {
   }, [trace.trace_id]);
   const allLocal = llm.length > 0 && llm.every((s) => LOCAL_PROVIDERS.has(s.provider));
   return (
-    <section ref={sectionRef} className="ov-card ar-waterfall" aria-label="Run detail">
-      <div className="ov-card__head">
-        <h2>Run of {root.agent_id || root.name}</h2>
-        <button className="btn-ghost" onClick={onClose}>Close</button>
-      </div>
+    <section ref={sectionRef} className="kit-card ar-waterfall" aria-label="Run detail">
+      <header className="kit-card__head">
+        <div className="kit-card__title"><Waypoints size={14} aria-hidden="true" /><h2>Run of {root.agent_id || root.name}</h2></div>
+        <button className="btn btn--secondary btn--sm" onClick={onClose}>Close</button>
+      </header>
       <p className="ar-waterfall__meta">
         {fmtMs(trace.duration_ms)} · {llm.length} model call{llm.length === 1 ? "" : "s"} · tokens {fmtTokens(sum("input_tokens"), sum("output_tokens"))}
         {allLocal && " · local model, no cost"}
@@ -289,16 +290,6 @@ function WaterfallRow({ span, total }) {
       </div>
       <div className="ar-detail" title={details}>{fmtMs(span.duration_ms)}{details && ` · ${details}`}</div>
     </>
-  );
-}
-
-function Kpi({ label, value, hint, tone, small }) {
-  return (
-    <div className="ov-card ov-kpi">
-      <div className="ov-kpi__label">{label}</div>
-      <div className={`ov-kpi__value${tone ? ` ov-kpi__value--${tone}` : ""}${small ? " ar-kpi--small" : ""}`}>{value}</div>
-      <div className="ov-kpi__hint">{hint}</div>
-    </div>
   );
 }
 
