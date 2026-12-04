@@ -10,9 +10,9 @@ const SECONDS_PER_HOUR = 3600;
 export default function WebsitesTable({ websites, removeWebsite, isFiltered, isLoading }) {
   const { showToast } = useToast();
 
-  const handleRemove = (site) => {
-    removeWebsite(site.id);
-    if (showToast) showToast({ title: "Removed", description: `${toHost(site.url)} removed from monitoring.` });
+  const handleRemove = async (site) => {
+    const isRemoved = await removeWebsite(site.id);
+    if (isRemoved && showToast) showToast({ title: "Deleted", description: `${toHost(site.url)} is no longer monitored.` });
   };
 
   return (
@@ -43,9 +43,10 @@ export default function WebsitesTable({ websites, removeWebsite, isFiltered, isL
                    aria-label={`Open ${toHost(site.url)}`} title="Open website">
                   <ExternalLinkIcon size={15} />
                 </a>
-                <button className="ws-icon ws-icon--danger" type="button" onClick={() => handleRemove(site)}
-                        aria-label={`Remove ${toHost(site.url)}`} title="Remove">
-                  <TrashIcon size={15} />
+                <button className="ws-delete" type="button" onClick={() => handleRemove(site)}
+                        aria-label={`Delete ${toHost(site.url)}`}>
+                  <TrashIcon size={14} />
+                  Delete
                 </button>
               </div>
             </td>

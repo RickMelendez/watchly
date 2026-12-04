@@ -147,6 +147,21 @@ class GetWebsites(Resource):
         body, status = create_website(current_user, request.get_json())
         return (body["website"] if status == 201 else body), status
 
+    @websites_ns.response(200, "Every monitor of the account was deleted")
+    @token_required
+    def delete(self, current_user):
+        """Delete every monitor of the authenticated user, with its check history and alerts"""
+        from app.models import Website, Metric, Alert
+
+        website_ids = [row.id for row in Website.query.with_entities(Website.id).filter_by(user_id=current_user.id)]
+        if website_ids:
+            Metric.query.filter(Metric.website_id.in_(website_ids)).delete(synchronize_session=False)
+            Alert.query.filter(Alert.website_id.in_(website_ids)).delete(synchronize_session=False)
+            Website.query.filter(Website.id.in_(website_ids)).delete(synchronize_session=False)
+            db.session.commit()
+
+        return {"deleted": len(website_ids)}, 200
+
 #Update Website
 @websites_ns.route("/update")
 class UpdateWebsite(Resource):

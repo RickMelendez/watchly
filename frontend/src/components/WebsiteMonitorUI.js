@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Plus } from "lucide-react";
+import { Plus, TrashIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import DashboardLayout from "./DashboardLayout";
 import WebsitesTable from "./WebsitesTable";
 import useWebsites from "../hooks/useWebsites";
 import api from "../services/api";
-import { fetchWebsiteMetrics, addWebsite as apiAddWebsite, deleteWebsite } from "../services/api";
+import { fetchWebsiteMetrics, addWebsite as apiAddWebsite, deleteWebsite, deleteAllWebsites } from "../services/api";
 import "./overview.css";
 import "./websites.css";
 
@@ -21,6 +21,9 @@ export default function WebsiteMonitorUI() {
   const [activeAlerts, setActiveAlerts] = useState(0);
   const [formError, setFormError] = useState("");
   const [isAtPlanLimit, setIsAtPlanLimit] = useState(false);
+  const [isConfirmingDeleteAll, setIsConfirmingDeleteAll] = useState(false);
+  const [isDeletingAll, setIsDeletingAll] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const latestRequest = useRef(0);
 
@@ -116,7 +119,30 @@ export default function WebsiteMonitorUI() {
   };
 
   const removeWebsite = async (id) => {
-    try { await deleteWebsite(id); fetchWebsites(); } catch { }
+    setDeleteError("");
+    try {
+      await deleteWebsite(id);
+      fetchWebsites();
+      return true;
+    } catch {
+      setDeleteError("We couldn’t delete that monitor. Try again in a moment.");
+      return false;
+    }
+  };
+
+  const handleDeleteAll = async () => {
+    setIsDeletingAll(true);
+    setDeleteError("");
+    try {
+      await deleteAllWebsites();
+      setIsConfirmingDeleteAll(false);
+      fetchWebsites();
+      fetchActiveAlerts();
+    } catch {
+      setDeleteError("We couldn’t delete your monitors. Try again in a moment.");
+    } finally {
+      setIsDeletingAll(false);
+    }
   };
 
   const downCount = monitoredWebsites.filter(site => site.status === "Down").length;
@@ -167,8 +193,33 @@ export default function WebsiteMonitorUI() {
       <section className="ov-card ov-table">
         <div className="ws-table-head">
           <h2>Monitors</h2>
-          <span>{query ? `${shownWebsites.length} of ${websites.length}` : `${websites.length} total`}</span>
+          <div className="ws-table-head__side">
+            <span>{query ? `${shownWebsites.length} of ${websites.length}` : `${websites.length} total`}</span>
+            {websites.length > 0 && !isConfirmingDeleteAll && (
+              <button className="ws-delete" type="button" onClick={() => setIsConfirmingDeleteAll(true)}>
+                <TrashIcon size={14} />
+                Delete all
+              </button>
+            )}
+          </div>
         </div>
+        {isConfirmingDeleteAll && (
+          <div className="ws-confirm" role="alertdialog" aria-label="Delete every monitor">
+            <p>
+              Delete {countMonitors(websites.length)}? Their check history and alerts go too, and alert
+              emails stop. This can’t be undone.
+            </p>
+            <div className="ws-confirm__actions">
+              <button className="btn-ghost" type="button" onClick={() => setIsConfirmingDeleteAll(false)} disabled={isDeletingAll}>
+                Cancel
+              </button>
+              <button className="ws-confirm__delete" type="button" onClick={handleDeleteAll} disabled={isDeletingAll}>
+                {isDeletingAll ? "Deleting…" : `Delete ${countMonitors(websites.length)}`}
+              </button>
+            </div>
+          </div>
+        )}
+        {deleteError && <p className="ws-add__error ws-delete-error" role="alert">{deleteError}</p>}
         <div className="ws-scroll">
           <WebsitesTable websites={shownWebsites} removeWebsite={removeWebsite} isFiltered={Boolean(query)} isLoading={initialLoading} />
         </div>
@@ -181,6 +232,10 @@ const FREQUENCIES = [
   [10, "10 seconds"], [30, "30 seconds"], [60, "minute"], [300, "5 minutes"],
   [600, "10 minutes"], [1800, "30 minutes"], [3600, "hour"],
 ];
+
+function countMonitors(count) {
+  return count === 1 ? "1 monitor" : `all ${count} monitors`;
+}
 
 function monitorsHint(total, checked, down) {
   if (!total) return "Add your first monitor";

@@ -61,6 +61,7 @@ export const getProfile = () => api.get("/auth/profile");
 export const getWebsites = () => api.get("/websites");
 export const addWebsite = (websiteData) => api.post("/websites/add", websiteData);
 export const deleteWebsite = (websiteId) => api.delete(`/websites/delete/${websiteId}`);
+export const deleteAllWebsites = () => api.delete("/websites/");
 
 // Metrics
 export const getMetrics = (websiteId) => api.get(`/metrics?website_id=${websiteId}`);

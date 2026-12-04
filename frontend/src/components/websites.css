@@ -71,3 +71,65 @@
 
 .ws-icon--danger:hover,
 .ws-icon--danger:focus-visible { color: var(--color-down); background: rgba(214, 69, 69, 0.08); }
+
+.ws-table-head__side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Delete reads as a word, not just an icon, so it is found without hovering. */
+.ws-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-down);
+  background: none;
+  border: 1px solid rgba(214, 69, 69, 0.3);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.ws-delete:hover,
+.ws-delete:focus-visible { background: rgba(214, 69, 69, 0.08); outline: none; }
+
+.ws-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 20px 4px;
+  padding: 14px 16px;
+  background: rgba(214, 69, 69, 0.06);
+  border: 1px solid rgba(214, 69, 69, 0.25);
+  border-radius: 8px;
+}
+
+.ws-confirm p {
+  margin: 0;
+  flex: 1 1 320px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.ws-confirm__actions { display: flex; gap: 8px; }
+
+.ws-confirm__actions button { height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600; }
+
+.ws-confirm__delete {
+  color: #fff;
+  background: var(--color-down);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.ws-confirm__delete:disabled { opacity: 0.6; cursor: default; }
+
+.ws-delete-error { margin: 8px 20px 0; }
