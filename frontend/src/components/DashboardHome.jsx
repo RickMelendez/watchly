@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
-import { Activity, Bot, ChartLine, Globe, Timer, TriangleAlert } from "lucide-react";
+import { Activity, Bot, ChartLine, Globe, TriangleAlert } from "lucide-react";
 
 import DashboardLayout from "./DashboardLayout";
 import { Badge, Card, EmptyState, Kpi, KpiRow, Loading } from "./dashboard/kit";
@@ -10,10 +9,7 @@ import { getDashboardSummary } from "../services/api";
 import "./overview.css";
 
 const REFRESH_MS = 30000;
-const INK = "#0E1430";
 const MAX_INCIDENT_ROWS = 3;
-const MAX_TABLE_ROWS = 6;
-const HISTORY_LABEL = { up: "Up", slow: "Slow", down: "Down" };
 
 const STATUS_LABEL = { up: "Up", down: "Down", slow: "Slow", pending: "Pending" };
 const STATUS_TONE = { up: "up", down: "down", slow: "warn" };
@@ -26,10 +22,6 @@ function today() {
 function toLocalTime(iso) {
     const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z");
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-function formatMs(value) {
-    return value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`;
 }
 
 export default function DashboardHome() {
@@ -76,10 +68,7 @@ export default function DashboardHome() {
 
     const {
         websites_count: total = 0,
-        avg_response_time: avgResponse = 0,
         active_alerts: openAlerts = 0,
-        uptime_percentage: uptime = 0,
-        response_trend: trend = [],
         recent_alerts: alerts = [],
         website_statuses: sites = [],
         agent_incidents: agentIncidents = [],
@@ -99,36 +88,12 @@ export default function DashboardHome() {
             <KpiRow>
                 <Kpi icon={Globe} label="Monitors up" value={hasMonitors ? `${upCount} of ${total}` : "0"}
                      note={monitorsHint(hasMonitors, down, slow)} tone={down.length ? "down" : undefined} />
-                <Kpi icon={Activity} label="Uptime" value={hasMonitors ? `${uptime}%` : "—"}
-                     note={hasMonitors ? `Latest check across ${total} monitor${total === 1 ? "" : "s"}` : "No checks yet"} />
-                <Kpi icon={Timer} label="Average response" value={hasMonitors ? formatMs(avgResponse) : "—"}
-                     note={hasMonitors ? "Latest check, all monitors" : "No checks yet"} />
                 <Kpi icon={TriangleAlert} label="Open incidents" value={openIncidents}
                      note={incidentHint(alerts, agentIncidents)} tone={openIncidents ? "down" : undefined} />
             </KpiRow>
 
             <div className="kit-grid-2">
-                <Card title="Response time, last 24 hours" icon={ChartLine}
-                      actions={<span className="kit-muted ov-chart__note">Average of all monitors</span>}>
-                    <div className="ov-chart__body">
-                        {trend.length === 0 ? (
-                            <p className="ov-empty">The chart fills in after the first checks run.</p>
-                        ) : (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={trend} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                                    <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
-                                    <XAxis dataKey="time" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
-                                    <YAxis stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}`} />
-                                    <Tooltip
-                                        contentStyle={{ background: "#fff", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13 }}
-                                        formatter={(v) => [formatMs(v), "Average"]}
-                                    />
-                                    <Line type="monotone" dataKey="response_time" stroke={INK} strokeWidth={1.75} dot={false} activeDot={{ r: 4, fill: "#FFC629", stroke: INK }} />
-                                </LineChart>
-                            </ResponsiveContainer>
-                        )}
-                    </div>
-                </Card>
+                <NeedsAttention sites={[...down, ...slow]} hasMonitors={hasMonitors} navigate={navigate} />
 
                 {alerts.length ? (
                     <Card title="Active incident" icon={TriangleAlert} actions={<Badge tone="down">Down</Badge>}>
@@ -182,40 +147,6 @@ export default function DashboardHome() {
                 )}
             </div>
 
-            <Card title="Monitors" icon={Globe} meta={sites.length}
-                  actions={sites.length > MAX_TABLE_ROWS && (
-                      <button className="btn btn--ghost btn--sm" onClick={() => navigate("/dashboard/websites")}>
-                          View all {sites.length}
-                      </button>
-                  )}>
-                <div className="kit-table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Status</th><th>Monitor</th><th>Uptime, 24 h</th><th>Response</th>
-                                <th>Last 24 hours</th><th>Last check</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {sites.length === 0 ? (
-                                <tr><td colSpan={6} className="ov-empty">No monitors yet.</td></tr>
-                            ) : sites.slice(0, MAX_TABLE_ROWS).map((site) => (
-                                <tr key={site.id}>
-                                    <td><Badge tone={STATUS_TONE[site.status]}>{STATUS_LABEL[site.status] || site.status}</Badge></td>
-                                    <td title={site.url}>
-                                        <span className="kit-strong">{toHost(site.url)}</span>
-                                        <span className="kit-sub">{site.url}</span>
-                                    </td>
-                                    <td className="kit-num">{site.last_check ? `${site.uptime_pct}%` : "—"}</td>
-                                    <td className="kit-num">{site.response_time ? formatMs(site.response_time) : "—"}</td>
-                                    <td><History states={site.history || []} /></td>
-                                    <td className="kit-num kit-muted">{site.last_check ? timeAgo(site.last_check) : "Never"}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </Card>
         </DashboardLayout>
     );
 }
@@ -230,24 +161,31 @@ function toHost(url) {
     }
 }
 
-function timeAgo(iso) {
-    const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-    if (seconds < 60) return `${seconds} s ago`;
-    if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
-    if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
-    return `${Math.round(seconds / 86400)} d ago`;
-}
-
-// One bar per half hour, oldest first; gray where nothing ran.
-function History({ states }) {
+// Uptime, response times and the full monitor list each have their own page; Overview only
+// names the monitors that need you, and links to where the rest lives.
+function NeedsAttention({ sites, hasMonitors, navigate }) {
     return (
-        <div className="ov-history" role="img"
-             aria-label={`Last 24 hours: ${states.filter((s) => s === "down").length} half hours with a failed check`}>
-            {states.map((state, i) => (
-                <i key={i} className={`ov-history__bar${state ? ` ov-history__bar--${state}` : ""}`}
-                   title={state ? HISTORY_LABEL[state] : "No checks"} />
-            ))}
-        </div>
+        <Card title="Needs attention" icon={Activity} meta={sites.length || undefined}
+              actions={hasMonitors && (
+                  <button className="btn btn--ghost btn--sm" onClick={() => navigate("/dashboard/uptime")}>
+                      <ChartLine size={14} />See uptime
+                  </button>
+              )}>
+            {sites.length === 0 ? (
+                <p className="ov-empty">{hasMonitors ? "Every monitor is up and fast." : "No monitors yet."}</p>
+            ) : (
+                <ul className="kit-list">
+                    {sites.map((site) => (
+                        <li key={site.id}>
+                            <Badge tone={STATUS_TONE[site.status]}>{STATUS_LABEL[site.status]}</Badge>
+                            <div className="kit-list__main">
+                                <div className="kit-list__title" title={site.url}>{toHost(site.url)}</div>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Card>
     );
 }
 

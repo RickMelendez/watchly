@@ -11,7 +11,6 @@ import {
 import LandingPage from "./components/LandingPage";
 import Login from "./components/Login";
 import WebsiteMonitorUI from "./components/WebsiteMonitorUI";
-import AlertsPage from "./components/AlertsPage";
 import UptimePage from "./components/UptimePage";
 import ApiMonitoringPage from "./components/ApiMonitoringPage";
 import AnalyticsPage from "./components/AnalyticsPage";
@@ -73,7 +72,7 @@ function AppRoutes() {
       />
       <Route
         path="/dashboard/alerts"
-        element={user ? <AlertsPage /> : <Navigate to="/login" replace />}
+        element={<Navigate to="/dashboard/incidents" replace />}
       />
       <Route
         path="/dashboard/uptime"

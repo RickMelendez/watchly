@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Activity, ChartColumn, ChartLine, CircleCheck, Globe, Timer, TriangleAlert } from "lucide-react";
+import { Activity, ChartColumn, ChartLine, Globe, Timer } from "lucide-react";
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid,
     Tooltip, ResponsiveContainer, BarChart, Bar, Cell,
 } from "recharts";
 
 import DashboardLayout from "./DashboardLayout";
-import { Badge, Card, EmptyState, Kpi, KpiRow, Loading } from "./dashboard/kit";
-import { getAnalyticsSummary } from "../services/api";
+import { Card, EmptyState, Kpi, KpiRow, Loading } from "./dashboard/kit";
+import { getAnalyticsSummary, getApiMonitoringSummary } from "../services/api";
 
 const INK = "#0E1430";
 const TOP_SITES = 5;
@@ -15,11 +15,9 @@ const FAST_MS = 200;
 const SLOW_MS = 500;
 const TOOLTIP_STYLE = { background: "#fff", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13 };
 const AXIS_TICK = { fill: "var(--text-muted)", fontSize: 11 };
+const BUCKET_COLORS = ["var(--color-online)", "#2f6fdb", "var(--color-slow)", "var(--color-down)"];
 
-function uptimeTone(percent) {
-    if (percent >= 99) return "up";
-    return percent >= 95 ? "warn" : "down";
-}
+const fmtMs = (v) => (v > 0 ? `${v} ms` : "—");
 
 function responseColor(ms) {
     if (ms < FAST_MS) return "var(--color-online)";
@@ -28,18 +26,15 @@ function responseColor(ms) {
 
 export default function AnalyticsPage() {
     const [data, setData] = useState(null);
+    const [latency, setLatency] = useState(null);
     const [loading, setLoading] = useState(true);
 
     const load = useCallback(async () => {
         setLoading(true);
-        try {
-            const res = await getAnalyticsSummary();
-            setData(res.data);
-        } catch {
-            setData(null);
-        } finally {
-            setLoading(false);
-        }
+        const [summaryRes, latencyRes] = await Promise.allSettled([getAnalyticsSummary(), getApiMonitoringSummary()]);
+        setData(summaryRes.status === "fulfilled" ? summaryRes.value.data : null);
+        setLatency(latencyRes.status === "fulfilled" ? latencyRes.value.data : null);
+        setLoading(false);
     }, []);
 
     useEffect(() => { load(); }, [load]);
@@ -47,26 +42,23 @@ export default function AnalyticsPage() {
     const {
         total_checks = 0,
         avg_response_time = 0,
-        uptime_percentage = 0,
-        total_alerts = 0,
         response_trend = [],
         website_performance = [],
     } = data || {};
     const trendWithData = response_trend.filter((d) => d.response_time !== null);
+    const { latency_distribution = [], endpoints = [] } = latency || {};
+    const percentilesById = Object.fromEntries(endpoints.map((ep) => [ep.id, ep]));
+    const maxBucket = Math.max(1, ...latency_distribution.map((b) => b.count));
     const topByResponseTime = website_performance.filter((w) => w.avg_response_time > 0).slice(0, TOP_SITES);
 
     return (
-        <DashboardLayout pageTitle="Analytics" subtitle="Performance and reliability over the last 30 days"
+        <DashboardLayout pageTitle="Analytics" subtitle="Response times of your monitors over the last 30 days"
                          onRefresh={load} refreshing={loading}>
             {loading && !data ? <Card><Loading text="Loading analytics…" /></Card> : (
                 <>
                     <KpiRow>
                         <Kpi icon={Activity} label="Checks" value={total_checks.toLocaleString()} note="All time" />
                         <Kpi icon={Timer} label="Average response" value={`${avg_response_time} ms`} note="Last 30 days" />
-                        <Kpi icon={CircleCheck} label="Uptime" value={`${uptime_percentage}%`} note="Last 30 days"
-                             tone={uptime_percentage < 99 ? uptimeTone(uptime_percentage) : undefined} />
-                        <Kpi icon={TriangleAlert} label="Alerts" value={total_alerts.toLocaleString()} note="All time"
-                             tone={total_alerts > 0 ? "warn" : undefined} />
                     </KpiRow>
 
                     <div className="kit-grid-2">
@@ -113,6 +105,22 @@ export default function AnalyticsPage() {
                         </Card>
                     </div>
 
+                    {latency_distribution.length > 0 && (
+                        <Card title="Latency distribution" icon={ChartColumn}>
+                            <div className="latency-dist">
+                                {latency_distribution.map((item, i) => (
+                                    <div key={item.label} className="latency-dist__row">
+                                        <span className="kit-mono kit-muted">{item.label}</span>
+                                        <div className="kit-bar">
+                                            <span style={{ width: `${(item.count / maxBucket) * 100}%`, background: BUCKET_COLORS[i] || "var(--ink)" }} />
+                                        </div>
+                                        <span className="kit-num">{item.count} <span className="kit-muted">checks ({item.pct}%)</span></span>
+                                    </div>
+                                ))}
+                            </div>
+                        </Card>
+                    )}
+
                     <Card title="Monitor performance" icon={Globe} meta={website_performance.length}>
                         {website_performance.length === 0 ? (
                             <EmptyState icon={Globe} title="No monitors yet" text="Performance shows up after the first checks run." />
@@ -121,28 +129,28 @@ export default function AnalyticsPage() {
                                 <table>
                                     <thead>
                                         <tr>
-                                            <th>Status</th>
                                             <th>Monitor</th>
-                                            <th className="kit-right">Uptime</th>
                                             <th className="kit-right">Avg response</th>
+                                            <th className="kit-right">p50</th>
+                                            <th className="kit-right">p95</th>
+                                            <th className="kit-right">p99</th>
                                             <th className="kit-right">Checks</th>
-                                            <th className="kit-right">Alerts, 30 d</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {website_performance.map((site) => {
-                                            const tone = uptimeTone(site.uptime_percentage);
+                                            const percentiles = percentilesById[site.id] || {};
                                             return (
                                                 <tr key={site.id}>
-                                                    <td><Badge tone={tone}>{{ up: "Healthy", warn: "Degraded", down: "Down" }[tone]}</Badge></td>
                                                     <td>
                                                         <span className="kit-strong">{site.name}</span>
                                                         <span className="kit-sub">{site.url.replace(/^https?:\/\//, "")}</span>
                                                     </td>
-                                                    <td className="kit-right kit-num">{site.uptime_percentage}%</td>
-                                                    <td className="kit-right kit-num">{site.avg_response_time > 0 ? `${site.avg_response_time} ms` : "—"}</td>
+                                                    <td className="kit-right kit-num">{fmtMs(site.avg_response_time)}</td>
+                                                    <td className="kit-right kit-num">{fmtMs(percentiles.p50)}</td>
+                                                    <td className="kit-right kit-num">{fmtMs(percentiles.p95)}</td>
+                                                    <td className="kit-right kit-num">{fmtMs(percentiles.p99)}</td>
                                                     <td className="kit-right kit-num kit-muted">{site.checks.toLocaleString()}</td>
-                                                    <td className="kit-right kit-num">{site.alerts_30d}</td>
                                                 </tr>
                                             );
                                         })}

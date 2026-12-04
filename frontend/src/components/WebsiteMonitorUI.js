@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Activity, Globe, Plus, Timer, TrashIcon, TriangleAlert } from "lucide-react";
+import { Globe, Plus, TrashIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import DashboardLayout from "./DashboardLayout";
 import WebsitesTable from "./WebsitesTable";
-import { Card, Kpi, KpiRow } from "./dashboard/kit";
+import { Card } from "./dashboard/kit";
 import useWebsites from "../hooks/useWebsites";
 import api from "../services/api";
 import { fetchWebsiteMetrics, addWebsite as apiAddWebsite, deleteWebsite, deleteAllWebsites } from "../services/api";
@@ -68,11 +68,7 @@ export default function WebsiteMonitorUI() {
       const uptime = Number(metrics.uptime);
       const responseTime = Number(metrics.response_time);
       const status = uptime < 0.5 ? "Down" : responseTime > 500 ? "Slow" : "Online";
-      return [id, {
-        status,
-        numericUptime: uptime,
-        numericResponseTime: responseTime,
-      }];
+      return [id, { status }];
     })));
   }, [websites]);
 
@@ -93,9 +89,6 @@ export default function WebsiteMonitorUI() {
   const shownWebsites = query
     ? monitoredWebsites.filter(site => `${site.name} ${site.url}`.toLowerCase().includes(query))
     : monitoredWebsites;
-  const uptimes = monitoredWebsites.map(site => site.numericUptime).filter(Number.isFinite);
-  const responseTimes = monitoredWebsites.map(site => site.numericResponseTime).filter(time => time > 0);
-  const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
 
   /* ── Add website ──────────────────────────────────── */
   const isValidUrl = (u) => { try { new URL(u); return true; } catch { return false; } };
@@ -146,22 +139,8 @@ export default function WebsiteMonitorUI() {
     }
   };
 
-  const downCount = monitoredWebsites.filter(site => site.status === "Down").length;
-  const uptimePct = uptimes.length ? average(uptimes) * 100 : null;
-
   return (
-    <DashboardLayout pageTitle="Websites" alertCount={activeAlerts}>
-      <KpiRow>
-        <Kpi icon={Globe} label="Monitors" value={websites.length}
-             note={monitorsHint(websites.length, uptimes.length, downCount)} />
-        <Kpi icon={Activity} label="Uptime" value={uptimePct === null ? "—" : `${uptimePct.toFixed(1)}%`}
-             tone={uptimePct !== null && uptimePct < 99 ? "down" : undefined} note="Average of the last 10 checks" />
-        <Kpi icon={Timer} label="Average response" value={responseTimes.length ? `${Math.round(average(responseTimes))} ms` : "—"}
-             note="Across every monitor" />
-        <Kpi icon={TriangleAlert} label="Open alerts" value={activeAlerts} tone={activeAlerts ? "down" : undefined}
-             note={activeAlerts ? "Waiting to be resolved" : "None open"} />
-      </KpiRow>
-
+    <DashboardLayout pageTitle="Websites" subtitle="Add, remove and see the current status of your monitors" alertCount={activeAlerts}>
       <Card title="Add a monitor" icon={Plus}>
         <div>
           <form onSubmit={handleAddWebsite} className="ws-add__form">
@@ -232,10 +211,4 @@ const FREQUENCIES = [
 
 function countMonitors(count) {
   return count === 1 ? "1 monitor" : `all ${count} monitors`;
-}
-
-function monitorsHint(total, checked, down) {
-  if (!total) return "Add your first monitor";
-  if (!checked) return "Checking…";
-  return down ? `${down} down right now` : "All responding";
 }

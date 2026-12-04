@@ -1,4 +1,4 @@
-"""OTLP/HTTP trace ingestion for customer apps.
+"""Telemetry ingestion for customer apps: OTLP/HTTP traces and log lines, both sent with a project key.
 
 One flow for every project and every kind of span: an app's OpenTelemetry exporter sends
 POST /v1/traces with its project key, in protobuf (the SDK default) or JSON. HTTP request spans and
@@ -13,7 +13,7 @@ import hashlib
 import io
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from flask import Response, jsonify, request
 from google.protobuf.json_format import MessageToDict
@@ -33,6 +33,11 @@ MAX_SPAN_AGE = timedelta(days=7)
 MAX_CLOCK_SKEW = timedelta(minutes=10)
 SYNTHETIC_USER_AGENT = "Watchly-Synthetic"
 PROTOBUF = "application/x-protobuf"
+
+MAX_LOG_LINES_PER_REQUEST = 500
+LOG_LEVELS = ("DEBUG", "INFO", "WARN", "ERROR")
+MAX_LOG_NAME_LENGTH = 100
+MAX_LOG_MESSAGE_LENGTH = 4000
 
 KIND_NAMES = {1: "internal", 2: "server", 3: "client", 4: "producer", 5: "consumer"}
 LLM_OPERATIONS = {"chat", "text_completion", "generate_content", "embeddings"}
@@ -62,6 +67,32 @@ def register_ingest_routes(app):
         process_agent_runs(project, stored)
         logger.info("Ingest project %s: %d stored, %d rejected", project.id, len(stored), rejected)
         return _otlp_response(is_protobuf, rejected)
+
+
+    @app.route("/v1/logs", methods=["POST"])
+    @limiter.limit("600 per minute", key_func=lambda: _presented_key() or request.remote_addr)
+    def ingest_logs():
+        """Body: {"logs": [{timestamp, level, service, log_group, message}]}. Invalid lines are
+        counted as rejected, not stored, so one bad line never drops the rest of the batch."""
+        project = _project_for_key(_presented_key())
+        if project is None:
+            return jsonify({"error": "unknown or missing project key"}), 401
+        body = _read_body()
+        if body is None:
+            return jsonify({"error": "body too large"}), 413
+        try:
+            lines = json.loads(body or b"{}").get("logs")
+        except (ValueError, AttributeError):
+            lines = None
+        if not isinstance(lines, list):
+            return jsonify({"error": "body must be {\"logs\": [ ... ]}"}), 400
+
+        logs = [_to_log(line, project, datetime.utcnow()) for line in lines[:MAX_LOG_LINES_PER_REQUEST]]
+        stored = [log for log in logs if log is not None]
+        rejected = len(lines) - len(stored)
+        _store_logs(project, stored)
+        logger.info("Log ingest project %s: %d stored, %d rejected", project.id, len(stored), rejected)
+        return jsonify({"accepted": len(stored), "rejected": rejected}), 200
 
 
 def hash_key(key):
@@ -224,6 +255,42 @@ def _store_one_by_one(project, records):
     project.last_received_at = datetime.utcnow()
     db.session.commit()
     return stored
+
+
+def _to_log(line, project, now):
+    from app.models import Log
+    if not isinstance(line, dict):
+        return None
+    level = str(line.get("level", "INFO")).upper()
+    service, log_group, message = line.get("service", "app"), line.get("log_group"), line.get("message")
+    timestamp = _parse_log_time(line.get("timestamp"))
+    names_ok = all(isinstance(name, str) and name.strip() and len(name) <= MAX_LOG_NAME_LENGTH
+                   for name in (service, log_group))
+    if (level not in LOG_LEVELS or not names_ok or not isinstance(message, str) or not message.strip()
+            or timestamp is None or timestamp < now - MAX_SPAN_AGE or timestamp > now + MAX_CLOCK_SKEW):
+        return None
+    return Log(user_id=project.user_id, level=level, service=service.strip(), log_group=log_group.strip(),
+               message=message[:MAX_LOG_MESSAGE_LENGTH], timestamp=timestamp)
+
+
+def _parse_log_time(value):
+    """ISO 8601 with a Z or an offset, stored as naive UTC like every other timestamp here."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed
+    return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _store_logs(project, logs):
+    from app import db
+    project.last_received_at = datetime.utcnow()
+    db.session.add_all(logs)
+    db.session.commit()
 
 
 def _otlp_response(is_protobuf, rejected):

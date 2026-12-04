@@ -20,14 +20,14 @@ export default function WebsitesTable({ websites, removeWebsite, isFiltered, isL
     <table>
       <thead>
         <tr>
-          <th>Status</th><th>Monitor</th><th>Uptime</th><th>Response</th><th>Check every</th>
+          <th>Status</th><th>Monitor</th><th>Check every</th>
           <th className="kit-right"><span className="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         {websites.length === 0 ? (
           <tr>
-            <td colSpan={6} className="ov-empty">
+            <td colSpan={4} className="ov-empty">
               {emptyText(isLoading, isFiltered)}
             </td>
           </tr>
@@ -38,8 +38,6 @@ export default function WebsitesTable({ websites, removeWebsite, isFiltered, isL
               <span className="kit-strong">{toHost(site.url)}</span>
               <span className="kit-sub">{site.url}</span>
             </td>
-            <td className="kit-num">{Number.isFinite(site.numericUptime) ? `${(site.numericUptime * 100).toFixed(1)}%` : "—"}</td>
-            <td className="kit-num">{site.numericResponseTime > 0 ? formatMs(site.numericResponseTime) : "—"}</td>
             <td className="kit-num">{formatFrequency(site.frequency)}</td>
             <td>
               <div className="ws-actions">
@@ -74,10 +72,6 @@ function toHost(url) {
   } catch {
     return url;
   }
-}
-
-function formatMs(ms) {
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
 }
 
 function formatFrequency(seconds = SECONDS_PER_MINUTE) {

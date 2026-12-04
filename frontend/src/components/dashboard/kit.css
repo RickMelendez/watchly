@@ -610,7 +610,7 @@
 .kit-content .input.kit-select-sm { width: auto; height: 28px; padding: 0 8px; font-size: 12px; }
 
 /* Horizontal distribution bars (API monitoring latency buckets). */
-.api-dist { display: flex; flex-direction: column; gap: 14px; }
-.api-dist__row { display: grid; grid-template-columns: 90px 1fr 160px; align-items: center; gap: 16px; font-size: 13px; }
-.api-dist__row > :last-child { text-align: right; }
-.api-dist .kit-bar { height: 8px; }
+.latency-dist { display: flex; flex-direction: column; gap: 14px; }
+.latency-dist__row { display: grid; grid-template-columns: 90px 1fr 160px; align-items: center; gap: 16px; font-size: 13px; }
+.latency-dist__row > :last-child { text-align: right; }
+.latency-dist .kit-bar { height: 8px; }

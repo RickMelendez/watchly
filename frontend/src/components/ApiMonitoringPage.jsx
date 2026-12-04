@@ -1,17 +1,13 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Activity, ChartColumn, Clock, Globe, RadioTower, TriangleAlert, Zap } from "lucide-react";
+import { Activity } from "lucide-react";
 
 import DashboardLayout from "./DashboardLayout";
-import { Badge, Card, EmptyState, Kpi, KpiRow, Loading } from "./dashboard/kit";
-import { getApiMonitoringSummary, getTelemetryRoutes, getTelemetryTraces } from "../services/api";
+import { Badge, Card, EmptyState } from "./dashboard/kit";
+import { getTelemetryRoutes, getTelemetryTraces } from "../services/api";
 
 const REFRESH_MS = 30000;
 const TRACE_LIMIT = 50;
-const STATUS_TONE = { healthy: "up", degraded: "warn", down: "down" };
 const METHOD_TONE = { GET: "up", POST: "info", PATCH: "warn", PUT: "warn", DELETE: "down" };
-const BUCKET_COLORS = ["var(--color-online)", "#2f6fdb", "var(--color-slow)", "var(--color-down)"];
-
-const fmtMs = (v) => (v > 0 ? `${v} ms` : "—");
 
 // The backend stores naive UTC timestamps; without the Z the browser would read them as local time.
 function timeAgo(ts) {
@@ -35,19 +31,16 @@ function MethodBadge({ method }) {
 }
 
 export default function ApiMonitoringPage() {
-    const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [routeStats, setRouteStats] = useState([]);
     const [traces, setTraces] = useState([]);
 
     const load = useCallback(async () => {
         setLoading(true);
-        const [monRes, routesRes, tracesRes] = await Promise.allSettled([
-            getApiMonitoringSummary(),
+        const [routesRes, tracesRes] = await Promise.allSettled([
             getTelemetryRoutes(),
             getTelemetryTraces(TRACE_LIMIT),
         ]);
-        if (monRes.status === "fulfilled") setData(monRes.value.data);
         if (routesRes.status === "fulfilled") setRouteStats(routesRes.value.data || []);
         if (tracesRes.status === "fulfilled") setTraces(tracesRes.value.data || []);
         setLoading(false);
@@ -59,87 +52,9 @@ export default function ApiMonitoringPage() {
         return () => clearInterval(id);
     }, [load]);
 
-    const {
-        total_endpoints = 0,
-        avg_latency = 0,
-        error_rate = 0,
-        uptime_30d = 0,
-        latency_distribution = [],
-        endpoints = [],
-    } = data || {};
-    const maxCount = Math.max(1, ...latency_distribution.map((b) => b.count));
-    const isFirstLoad = loading && !data;
-
     return (
-        <DashboardLayout pageTitle="API monitoring" subtitle="Endpoint latency percentiles, error rates and live traces"
+        <DashboardLayout pageTitle="API monitoring" subtitle="Routes and traces of the Watchly API itself, from OpenTelemetry"
                          onRefresh={load} refreshing={loading}>
-            <KpiRow>
-                <Kpi icon={Globe} label="Endpoints" value={isFirstLoad ? "—" : total_endpoints} />
-                <Kpi icon={Zap} label="Average latency" value={isFirstLoad ? "—" : `${avg_latency} ms`} />
-                <Kpi icon={TriangleAlert} label="Error rate" value={isFirstLoad ? "—" : `${error_rate}%`}
-                     tone={error_rate > 1 ? "down" : undefined} />
-                <Kpi icon={Clock} label="Uptime" value={isFirstLoad ? "—" : `${uptime_30d}%`} note="Last 30 days"
-                     tone={uptime_30d && uptime_30d < 95 ? "down" : undefined} />
-            </KpiRow>
-
-            {isFirstLoad ? <Card><Loading text="Loading monitoring data…" /></Card> : total_endpoints === 0 ? (
-                <Card title="Monitored endpoints" icon={RadioTower}>
-                    <EmptyState icon={RadioTower} title="No endpoints yet" text="Add a monitor to see its latency and error rate here." />
-                </Card>
-            ) : (
-                <>
-                    <Card title="Latency distribution" icon={ChartColumn}>
-                        <div className="api-dist">
-                            {latency_distribution.map((item, i) => (
-                                <div key={item.label} className="api-dist__row">
-                                    <span className="kit-mono kit-muted">{item.label}</span>
-                                    <div className="kit-bar">
-                                        <span style={{ width: `${(item.count / maxCount) * 100}%`, background: BUCKET_COLORS[i] || "var(--ink)" }} />
-                                    </div>
-                                    <span className="kit-num">{item.count} <span className="kit-muted">checks ({item.pct}%)</span></span>
-                                </div>
-                            ))}
-                        </div>
-                    </Card>
-
-                    <Card title="Monitored endpoints" icon={RadioTower} meta={endpoints.length}>
-                        <div className="kit-table-wrap">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Status</th>
-                                        <th>Endpoint</th>
-                                        <th className="kit-right">Checks / h</th>
-                                        <th className="kit-right">p50</th>
-                                        <th className="kit-right">p95</th>
-                                        <th className="kit-right">p99</th>
-                                        <th className="kit-right">Errors</th>
-                                        <th className="kit-right">Uptime</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {endpoints.map((ep) => (
-                                        <tr key={ep.id}>
-                                            <td><Badge tone={STATUS_TONE[ep.status] || "neutral"}>{ep.status}</Badge></td>
-                                            <td>
-                                                <span className="kit-strong">{ep.name}</span>
-                                                <span className="kit-sub">{ep.url.replace(/^https?:\/\//, "")}</span>
-                                            </td>
-                                            <td className="kit-right kit-num kit-muted">{ep.checks_per_hour}</td>
-                                            <td className="kit-right kit-num">{fmtMs(ep.p50)}</td>
-                                            <td className="kit-right kit-num">{fmtMs(ep.p95)}</td>
-                                            <td className="kit-right kit-num">{fmtMs(ep.p99)}</td>
-                                            <td className="kit-right kit-num">{ep.error_rate}%</td>
-                                            <td className="kit-right kit-num">{ep.uptime_pct}%</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </Card>
-                </>
-            )}
-
             <Card title="Route performance, last 24 hours" icon={Activity} meta={routeStats.length}
                   actions={<span className="kit-muted ov-chart__note">From OpenTelemetry traces</span>}>
                 {routeStats.length === 0 ? (

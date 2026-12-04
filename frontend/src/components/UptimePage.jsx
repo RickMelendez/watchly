@@ -39,7 +39,7 @@ export default function UptimePage() {
 
         const data = await Promise.all(
             websites.map(async (site) => {
-                let metrics = { uptime: 0, response_time: 0 };
+                let metrics = { uptime: 0 };
                 try {
                     metrics = await fetchWebsiteMetrics(site.id);
                 } catch { }
@@ -55,7 +55,6 @@ export default function UptimePage() {
                 return {
                     ...site,
                     uptimePercent: (metrics.uptime || 0) * 100,
-                    avgResponse: Math.round(metrics.response_time || 0),
                     history,
                     lastIncident,
                 };
@@ -75,16 +74,12 @@ export default function UptimePage() {
     const overallUptime = enrichedSites.length
         ? enrichedSites.reduce((sum, s) => sum + s.uptimePercent, 0) / enrichedSites.length
         : null;
-    const ongoing = enrichedSites.filter((s) => s.lastIncident === "Ongoing").length;
 
     return (
         <DashboardLayout pageTitle="Uptime" subtitle="Availability of every monitor over the last 90 days">
             <KpiRow>
                 <Kpi icon={Activity} label="Overall uptime" tone={overallUptime !== null && overallUptime < 99 ? uptimeTone(overallUptime) : undefined}
                      value={overallUptime === null ? "—" : `${overallUptime.toFixed(2)}%`} note="Average across monitors" />
-                <Kpi icon={Globe} label="Monitors" value={enrichedSites.length} note="With uptime history" />
-                <Kpi icon={Activity} label="Down right now" value={ongoing} tone={ongoing ? "down" : undefined}
-                     note={ongoing ? "Incident ongoing" : "All responding"} />
             </KpiRow>
 
             <Card title="90-day history" icon={Activity} meta={enrichedSites.length}
@@ -104,7 +99,6 @@ export default function UptimePage() {
                                     </div>
                                     <dl className="up-stats">
                                         <div><dt>Uptime</dt><dd><Badge tone={uptimeTone(site.uptimePercent)}>{site.uptimePercent.toFixed(2)}%</Badge></dd></div>
-                                        <div><dt>Avg response</dt><dd className="kit-num">{site.avgResponse} ms</dd></div>
                                         <div><dt>Last incident</dt><dd>{site.lastIncident}</dd></div>
                                     </dl>
                                 </div>

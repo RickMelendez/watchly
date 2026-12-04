@@ -17,7 +17,6 @@ const NAV_GROUPS = [
             { label: "Websites", path: "/dashboard/websites", icon: Globe },
             { label: "Uptime", path: "/dashboard/uptime", icon: Activity },
             { label: "Incidents", path: "/dashboard/incidents", icon: TriangleAlert },
-            { label: "Alerts", path: "/dashboard/alerts", icon: Bell },
         ],
     },
     {
@@ -43,7 +42,6 @@ const NAV_GROUPS = [
 
 const BILLING_PATH = "/dashboard/billing";
 const INCIDENTS_PATH = "/dashboard/incidents";
-const ALERTS_PATH = "/dashboard/alerts";
 const ADD_MONITOR_PATH = "/dashboard/websites";
 const PLAN_NAMES = { free: "Free", starter: "Starter", pro: "Pro", business: "Business" };
 
@@ -156,8 +154,8 @@ export default function DashboardLayout({
                             />
                             <kbd>⌘K</kbd>
                         </form>
-                        <Link to={ALERTS_PATH} className="btn btn--secondary btn--icon kit-bell"
-                              aria-label={alertCount ? `Alerts, ${alertCount} open` : "Alerts"}>
+                        <Link to={INCIDENTS_PATH} className="btn btn--secondary btn--icon kit-bell"
+                              aria-label={alertCount ? `Incidents, ${alertCount} open` : "Incidents"}>
                             <Bell size={15} />
                             {alertCount > 0 && <span className="kit-bell__dot" />}
                         </Link>
