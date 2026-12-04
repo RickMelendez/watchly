@@ -1,14 +1,32 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { ChevronDown, ChevronUp, Lightbulb, Plus, ScrollText, Search, Sparkles, Trash2, TrendingUp, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, ChevronUp, FolderTree, Lightbulb, Plus, ScrollText, Search, Sparkles, Trash2, TrendingUp, TriangleAlert, X } from "lucide-react";
 
 import DashboardLayout from "./DashboardLayout";
 import { Badge, Card, EmptyState, Loading, Segmented } from "./dashboard/kit";
-import { getLogs, addLog, clearLogs, analyzeLogsWithAI } from "../services/api";
+import TimeRangePicker, { ALL_TIME, toTimeBounds } from "./TimeRangePicker";
+import { getLogs, getLogGroups, addLog, clearLogs, analyzeLogsWithAI } from "../services/api";
 import "./logs.css";
 
 const LEVELS = ["ALL", "DEBUG", "INFO", "WARN", "ERROR"];
 const LEVEL_TONE = { ERROR: "down", WARN: "warn", INFO: "up", DEBUG: "neutral" };
-const EMPTY_FORM = { level: "INFO", service: "", message: "" };
+const EMPTY_FORM = { level: "INFO", service: "", logGroup: "", message: "" };
+const AGO_TICK_MS = 30000;
+
+// Timestamps arrive as UTC with a Z, so Date shows them in the viewer's own time zone.
+function formatStamp(iso) {
+    return new Date(iso).toLocaleString(undefined, {
+        month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+        fractionalSecondDigits: 3, hour12: false,
+    });
+}
+
+function timeAgo(iso, now) {
+    const seconds = Math.max(0, Math.floor((now - new Date(iso)) / 1000));
+    if (seconds < 60) return `${seconds} s ago`;
+    if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+    return `${Math.floor(seconds / 86400)} d ago`;
+}
 
 function healthTone(score) {
     if (score >= 80) return "up";
@@ -86,6 +104,10 @@ export default function LogsPage() {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState("ALL");
     const [search, setSearch] = useState("");
+    const [logGroup, setLogGroup] = useState("");
+    const [groups, setGroups] = useState([]);
+    const [range, setRange] = useState(ALL_TIME);
+    const [now, setNow] = useState(Date.now());
     const [showForm, setShowForm] = useState(false);
     const [form, setForm] = useState(EMPTY_FORM);
     const [saving, setSaving] = useState(false);
@@ -93,19 +115,35 @@ export default function LogsPage() {
     const [briefing, setBriefing] = useState(null);
     const [analyzing, setAnalyzing] = useState(false);
 
+    const loadGroups = useCallback(async () => {
+        try {
+            const res = await getLogGroups();
+            setGroups(res.data || []);
+        } catch {
+            setGroups([]);
+        }
+    }, []);
+
     const load = useCallback(async () => {
         setLoading(true);
         try {
-            const res = await getLogs(activeTab, search);
+            const res = await getLogs({ level: activeTab, search, log_group: logGroup, ...toTimeBounds(range) });
             setLogs(res.data || []);
+            setNow(Date.now());
         } catch {
             setLogs([]);
         } finally {
             setLoading(false);
         }
-    }, [activeTab, search]);
+    }, [activeTab, search, logGroup, range]);
 
     useEffect(() => { load(); }, [load]);
+    useEffect(() => { loadGroups(); }, [loadGroups]);
+
+    useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), AGO_TICK_MS);
+        return () => clearInterval(id);
+    }, []);
 
     const handleAnalyze = async () => {
         setAnalyzing(true);
@@ -124,10 +162,16 @@ export default function LogsPage() {
         if (!form.message) return;
         setSaving(true);
         try {
-            const res = await addLog({ level: form.level, service: form.service || "app", message: form.message });
-            setLogs((prev) => [res.data, ...prev]);
+            await addLog({
+                level: form.level,
+                service: form.service.trim() || "app",
+                log_group: form.logGroup.trim() || "default",
+                message: form.message,
+            });
             setForm(EMPTY_FORM);
             setShowForm(false);
+            load();
+            loadGroups();
         } catch { }
         finally { setSaving(false); }
     };
@@ -138,6 +182,8 @@ export default function LogsPage() {
         try {
             await clearLogs();
             setLogs([]);
+            setGroups([]);
+            setLogGroup("");
             setBriefing(null);
         } catch { }
         finally { setClearing(false); }
@@ -170,12 +216,26 @@ export default function LogsPage() {
                                 {LEVELS.slice(1).map((level) => <option key={level} value={level}>{level}</option>)}
                             </select>
                         </label>
-                        <label>Service<input className="input" value={form.service} onChange={setField("service")} placeholder="api-gateway" /></label>
+                        <label>Log group<input className="input" value={form.logGroup} onChange={setField("logGroup")} placeholder="/hbnb/api" maxLength={100} /></label>
+                        <label>Service<input className="input" value={form.service} onChange={setField("service")} placeholder="api-gateway" maxLength={100} /></label>
                         <label>Message<input className="input" value={form.message} onChange={setField("message")} placeholder="Log message…" required /></label>
                         <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Adding…" : "Add log"}</button>
                     </form>
                 </Card>
             )}
+
+            <div className="lg-filters">
+                <label className="lg-group">
+                    <FolderTree size={14} aria-hidden="true" />
+                    <select aria-label="Log group" value={logGroup} onChange={(e) => setLogGroup(e.target.value)}>
+                        <option value="">All log groups</option>
+                        {groups.map((g) => (
+                            <option key={g.log_group} value={g.log_group}>{g.log_group} ({g.count})</option>
+                        ))}
+                    </select>
+                </label>
+                <TimeRangePicker value={range} onChange={setRange} />
+            </div>
 
             <Card title="Log explorer" icon={ScrollText} meta={logs.length}
                   actions={
@@ -192,14 +252,16 @@ export default function LogsPage() {
                 {loading && logs.length === 0 ? (
                     <Loading text="Loading logs…" />
                 ) : logs.length === 0 ? (
-                    <EmptyState icon={ScrollText} title="No logs found" text="Add a log line, send logs with the API, or change the filters." />
+                    <EmptyState icon={ScrollText} title="No logs found" text="Add a log line, send logs with the API, or widen the time range and filters." />
                 ) : (
                     <ol className="lg-lines">
                         {logs.map((log) => (
                             <li key={log.id} className={`lg-line lg-line--${(log.level || "").toLowerCase()}`}>
-                                <time>{log.timestamp ? new Date(log.timestamp).toISOString().replace("T", " ").slice(0, 23) : "—"}</time>
+                                <time dateTime={log.timestamp} title={log.timestamp}>{formatStamp(log.timestamp)}</time>
+                                <span className="lg-line__ago">{timeAgo(log.timestamp, now)}</span>
                                 <Badge tone={LEVEL_TONE[log.level] || "neutral"}>{log.level}</Badge>
-                                <span className="lg-line__service">{log.service}</span>
+                                <span className="lg-line__service" title={log.log_group}>{log.log_group}</span>
+                                <span className="lg-line__service" title={log.service}>{log.service}</span>
                                 <span className="lg-line__message">{log.message}</span>
                             </li>
                         ))}

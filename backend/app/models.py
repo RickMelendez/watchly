@@ -110,6 +110,8 @@ class Log(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete="CASCADE"), nullable=False, index=True)
     level = db.Column(db.String(10), nullable=False, default="INFO")   # DEBUG, INFO, WARN, ERROR
     service = db.Column(db.String(100), nullable=False, default="app")
+    # Like a CloudWatch log group: one per app or environment, for example "/hbnb/api".
+    log_group = db.Column(db.String(100), nullable=False, default="default", server_default="default", index=True)
     message = db.Column(db.Text, nullable=False)
     timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 

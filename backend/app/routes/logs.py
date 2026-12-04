@@ -1,49 +1,97 @@
-import os
 import json
+import os
+from datetime import datetime, timezone
+
 from flask import request
 from flask_restx import Namespace, Resource
+from sqlalchemy import func, or_
 from app.routes.auth import token_required
 from app.models import Log
 from app import db
 
 logs_ns = Namespace('logs', description="Log Management")
 
+LEVELS = ("DEBUG", "INFO", "WARN", "ERROR")
+DEFAULT_GROUP = "default"
+MAX_NAME_LENGTH = 100
+MAX_LINES = 200
+
 
 @logs_ns.route('/')
 class LogList(Resource):
     @token_required
     def get(self, current_user):
-        """List logs for the authenticated user (newest first, limit 200)"""
+        """List logs, newest first (up to 200), filtered by level, group, text and time range.
+
+        since and until are ISO 8601 times; send them with a Z or an offset, naive ones count as UTC.
+        """
         level = request.args.get('level', '').upper()
-        search = request.args.get('search', '').lower()
+        search = request.args.get('search', '').strip()
+        log_group = request.args.get('log_group', '').strip()
+        try:
+            since = _parse_time(request.args.get('since'))
+            until = _parse_time(request.args.get('until'))
+        except ValueError:
+            return {"error": "since and until must be ISO 8601 times, for example 2026-12-04T13:00:00Z"}, 400
 
         query = Log.query.filter_by(user_id=current_user.id)
         if level and level != 'ALL':
             query = query.filter(Log.level == level)
-
-        logs = query.order_by(Log.timestamp.desc()).limit(200).all()
-
+        if log_group:
+            query = query.filter(Log.log_group == log_group)
+        if since:
+            query = query.filter(Log.timestamp >= since)
+        if until:
+            query = query.filter(Log.timestamp <= until)
         if search:
-            logs = [l for l in logs if search in l.message.lower() or search in l.service.lower()]
+            pattern = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            query = query.filter(or_(Log.message.ilike(pattern, escape="\\"),
+                                     Log.service.ilike(pattern, escape="\\")))
 
+        logs = query.order_by(Log.timestamp.desc()).limit(MAX_LINES).all()
         return [_serialize(l) for l in logs], 200
 
     @token_required
     def post(self, current_user):
-        """Create a new log entry"""
-        data = request.get_json() or {}
-        if not data.get('message'):
+        """Create a log line. Body: message (required), level, service, log_group."""
+        data = request.get_json(silent=True) or {}
+        message = data.get('message')
+        if not isinstance(message, str) or not message.strip():
             return {"error": "message is required"}, 400
+        level = str(data.get('level', 'INFO')).upper()
+        if level not in LEVELS:
+            return {"error": "level must be one of " + ", ".join(LEVELS)}, 400
+        service = data.get('service', 'app')
+        log_group = data.get('log_group', DEFAULT_GROUP)
+        for field, value in (("service", service), ("log_group", log_group)):
+            if not isinstance(value, str) or not value.strip() or len(value) > MAX_NAME_LENGTH:
+                return {"error": "%s must be 1 to %d characters" % (field, MAX_NAME_LENGTH)}, 400
 
         log = Log(
             user_id=current_user.id,
-            level=data.get('level', 'INFO').upper(),
-            service=data.get('service', 'app'),
-            message=data['message'],
+            level=level,
+            service=service.strip(),
+            log_group=log_group.strip(),
+            message=message,
         )
         db.session.add(log)
         db.session.commit()
         return _serialize(log), 201
+
+
+@logs_ns.route('/groups')
+class LogGroups(Resource):
+    @token_required
+    def get(self, current_user):
+        """List the account's log groups with how many lines each holds"""
+        rows = (
+            db.session.query(Log.log_group, func.count(Log.id))
+            .filter(Log.user_id == current_user.id)
+            .group_by(Log.log_group)
+            .order_by(Log.log_group)
+            .all()
+        )
+        return [{"log_group": group, "count": count} for group, count in rows], 200
 
 
 @logs_ns.route('/<int:log_id>')
@@ -227,6 +275,18 @@ def _serialize(l):
         "id": l.id,
         "level": l.level,
         "service": l.service,
+        "log_group": l.log_group,
         "message": l.message,
-        "timestamp": l.timestamp.isoformat() if l.timestamp else None,
+        # Stored as naive UTC; the Z keeps browsers from reading it as local time.
+        "timestamp": l.timestamp.isoformat() + "Z" if l.timestamp else None,
     }
+
+
+def _parse_time(value):
+    """ISO 8601 text to the naive UTC datetime the table stores; None when absent."""
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    if parsed.tzinfo:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed

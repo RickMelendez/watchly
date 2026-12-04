@@ -105,12 +105,15 @@ export const addPipeline = (data) => api.post("/pipelines/", data);
 export const deletePipeline = (id) => api.delete(`/pipelines/${id}`);
 
 // Logs
-export const getLogs = (level, search) => {
+// filters: level, search, log_group, since, until (ISO 8601). Empty values are left out.
+export const getLogs = (filters) => {
     const params = new URLSearchParams();
-    if (level && level !== 'ALL') params.append('level', level);
-    if (search) params.append('search', search);
+    Object.entries(filters).forEach(([key, value]) => {
+        if (value && value !== 'ALL') params.append(key, value);
+    });
     return api.get(`/logs/?${params.toString()}`);
 };
+export const getLogGroups = () => api.get("/logs/groups");
 export const addLog = (data) => api.post("/logs/", data);
 export const deleteLog = (id) => api.delete(`/logs/${id}`);
 export const clearLogs = () => api.delete("/logs/clear");

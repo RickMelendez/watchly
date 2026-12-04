@@ -57,6 +57,7 @@ ADDED_COLUMNS = [
     ("user", "plan", "VARCHAR(20) NOT NULL DEFAULT 'free'"),
     ("user", "stripe_customer_id", "VARCHAR(64)"),
     ("user", "stripe_subscription_id", "VARCHAR(64)"),
+    ("log", "log_group", "VARCHAR(100) NOT NULL DEFAULT 'default'"),
 ]
 
 
@@ -66,6 +67,7 @@ def add_missing_columns(conn):
         if column not in {c["name"] for c in inspector.get_columns(table)}:
             conn.execute(text('ALTER TABLE "%s" ADD COLUMN %s %s' % (table, column, definition)))
     conn.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS ix_user_stripe_customer_id ON "user" (stripe_customer_id)'))
+    conn.execute(text('CREATE INDEX IF NOT EXISTS ix_log_log_group ON log (log_group)'))
 
 
 def initialize_app(run_scheduler):
